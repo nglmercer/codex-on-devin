@@ -63,7 +63,7 @@ def package_release(root: Path, output: Path, cloud_url=None) -> int:
                     manifest['platforms'] = ['cloud']
                     manifest['setup'] = {
                         'notice': 'Personal Cloud distribution. Its operator must provision the HTTPS vault, pin your Devin organization/user identity, and prepare the OIDC blueprint before installation. Not a public shared-account service.',
-                        'steps': ['Run the bundled onboarding once and authorize your own ChatGPT account with the official device flow. Future sessions reuse it automatically.'],
+                        'steps': ['Check codex_auth_status first. Reuse a saved login without prompting. Only if next_action is authorize_once, run the bundled onboarding and hand off the official Codex device authorization.'],
                     }
                     bundle.writestr(relative, json.dumps(manifest, indent=2) + '\n')
                 else:

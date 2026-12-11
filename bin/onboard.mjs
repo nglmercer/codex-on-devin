@@ -4,18 +4,42 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { argumentsFor, operatorCommand } from '../src/cli.mjs';
 import { localOnboarding } from '../src/local-onboarding.mjs';
-import { configureDesktop } from '../src/operator.mjs';
+import { configureDesktop, connectionStatus } from '../src/operator.mjs';
+import { preparedCloudEnvironment } from '../src/deployment.mjs';
+import { SafeError } from '../src/files.mjs';
 
 await operatorCommand(async () => {
-  const args = argumentsFor({ local: { type: 'boolean' }, dir: { type: 'string' }, project: { type: 'string' }, replace: { type: 'boolean' } });
+  const args = argumentsFor({ check: { type: 'boolean' }, local: { type: 'boolean' }, dir: { type: 'string' }, project: { type: 'string' }, replace: { type: 'boolean' } });
   if (args.help) {
-    console.log('Prepared Cloud bundle: npm run onboard\nLocal: npm run onboard -- --local [--dir /existing/private/vault] [--project /project] [--replace]\nCreates/reuses a private vault, starts it when needed, runs the official login only if absent, and configures the project MCP. No inference is performed.');
+    console.log('Noninteractive preflight: npm run --silent onboard -- --check\nPrepared Cloud bundle: npm run onboard (official device authorization only if no login is saved)\nLocal: npm run onboard -- --local [--dir /existing/private/vault] [--project /project] [--replace]\nNo inference is performed.');
+    return;
+  }
+  if (args.check) {
+    if (args.local || args.dir !== undefined || args.project !== undefined || args.replace) {
+      throw new SafeError('CONFIG', '--check cannot be combined with local onboarding options');
+    }
+    try {
+      const status = await connectionStatus({ env: process.env });
+      console.log(JSON.stringify(status));
+      if (!status.ready) process.exitCode = 2;
+    } catch (error) {
+      const safe = error instanceof SafeError;
+      console.log(JSON.stringify({
+        error: safe ? error.code : 'INTERNAL_ERROR',
+        message: safe ? error.message : 'Onboarding preflight failed',
+        live_access_verified: false,
+      }));
+      process.exitCode = 1;
+    }
     return;
   }
   if (!args.local) {
     if (args.dir || args.project || args.replace) throw new Error('Local options require --local');
     await import('./setup.mjs');
     return;
+  }
+  if (preparedCloudEnvironment()) {
+    throw new SafeError('CONFIG', 'A prepared Cloud bundle cannot create a local vault. Reuse the configured HTTPS vault.');
   }
   // The outer CLI owns these arguments; setup must not reinterpret --replace
   // (which here concerns only the MCP entry) as replacing a ChatGPT account.

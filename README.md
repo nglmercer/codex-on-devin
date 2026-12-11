@@ -56,10 +56,12 @@ Default vault directory: `~/.local/share/codex-on-devin/vault`.
 ## Use a prepared Cloud installation
 
 Install the operator-provided Cloud ZIP at **personal scope** in Devin's
-**Customize → Plugins**. Ask Devin to check `codex_auth_status`.
+**Customize → Plugins**. Ask Devin to check `codex_auth_status` and follow its
+`next_action`. The operator can also run `npm run --silent onboard -- --check`
+from the extracted bundle to check the connection without signing in.
 
-If no account is saved, Devin runs the bundled onboarding and shows the official
-Codex device authorization. Once completed, new VMs obtain their own Devin
+If the vault is reachable and no account is saved, Devin runs the bundled
+onboarding and shows the official Codex device authorization. Once completed, new VMs obtain their own Devin
 workload identity and reuse the same account without copied vault tokens.
 If an account is already configured, no new login is performed.
 

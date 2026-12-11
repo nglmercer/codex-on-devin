@@ -7,6 +7,7 @@ import { atomicWrite, SafeError } from './files.mjs';
 import { vaultUrl } from './vault-client.mjs';
 import { workerClient } from './connection.mjs';
 import { connectionEnvironment } from './deployment.mjs';
+import { onboardingStatus } from './onboarding-status.mjs';
 
 const fail = (message) => new SafeError('CONFIG', message);
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -85,18 +86,9 @@ export async function connectionStatus({ env, client }) {
   env = connectionEnvironment(env);
   const url = vaultUrl(env.CODEX_VAULT_URL);
   client ??= workerClient(env);
-  const status = await client.request('/v1/status');
-  if (typeof status.configured !== 'boolean' || typeof status.busy !== 'boolean'
-    || typeof status.recovery_required !== 'boolean' || !Number.isSafeInteger(status.revision) || status.revision < 0) {
-    throw new SafeError('VAULT_RESPONSE', 'Invalid vault status response');
-  }
-  // Allowlist so a faulty server/proxy cannot make diagnostics print secrets.
   return {
-    configured: status.configured, revision: status.revision, busy: status.busy,
-    recovery_required: status.recovery_required,
+    ...onboardingStatus(await client.request('/v1/status')),
     transport: url.startsWith('https:') ? 'https' : 'loopback',
-    ready: status.configured && !status.busy && !status.recovery_required,
-    live_access_verified: false,
   };
 }
 

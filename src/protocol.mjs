@@ -5,7 +5,7 @@ const wait = { type: 'integer', minimum: 0, maximum: 45, description: 'Seconds t
 const id = string('Job ID returned by codex_start', 36);
 const model = string('Optional model available to your Codex account; omitted uses the CLI default');
 export const TOOLS = [
-  { name: 'codex_auth_status', description: 'Check saved account configuration and account lease without revealing credentials. Does not verify live model access.',
+  { name: 'codex_auth_status', description: 'Check account and lease status and return the next onboarding action. Does not read credentials or verify live model access.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true } },
   { name: 'codex_start', description: 'Run a coding task using the user’s ChatGPT subscription in the current Devin machine. Returns a job ID for polling. One active job per account.',
     inputSchema: { type: 'object', properties: {

@@ -68,6 +68,7 @@ class ReleasePackageTests(unittest.TestCase):
                 installed = json.loads(bundle.read('.devin-plugin/plugin.json'))
                 self.assertNotIn('CODEX_VAULT_TOKEN', installed['mcpServers']['codex-on-devin']['env'])
                 self.assertEqual(installed['platforms'], ['cloud'])
+                self.assertIn('authorize_once', installed['setup']['steps'][0])
             for invalid in ('http://remote.example.com', 'https://u:p@vault.example.com', 'https://vault.example.com/path'):
                 with self.assertRaises(ValueError):
                     module.package_release(root, root / 'bad.zip', invalid)

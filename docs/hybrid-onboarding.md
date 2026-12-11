@@ -103,9 +103,25 @@ The source checkout is unchanged. The standard and prepared distributions use
 the same plugin identity: choose one per installation rather than duplicate MCPs.
 
 Install the prepared ZIP at **personal scope** using Customize → Plugins.
-Start a new VM. Devin checks `codex_auth_status`; if the account is unconfigured,
-it runs the bundled `bin/onboard.mjs` and presents the official device-code flow.
-The user authorizes their own account. A configured vault skips login.
+Start a new Linux VM. Devin checks `codex_auth_status` and follows `next_action`.
+When the plugin is not yet installed, the same read-only check can be run from
+the extracted prepared bundle with `npm run --silent onboard -- --check`.
+It returns a JSON result and never starts the vault, signs in, or runs a model.
+
+| Result | Next step |
+| --- | --- |
+| `reuse_existing_login` | Use the existing account without another device login. |
+| `authorize_once` | Run the bundled `bin/onboard.mjs` and hand off official device authorization once. |
+| `wait` | Wait for the current job to release the lease. |
+| `operator_recovery` | Stop and contact the vault operator. |
+| `CONFIG` | Install the prepared bundle with the approved HTTPS origin; don't start a VM-local vault. |
+| `IDENTITY_UNAVAILABLE` | Check the blueprint and the VM's Devin identity helper. |
+| `VAULT_UNREACHABLE` | Check the HTTPS route from that VM to the existing vault. |
+| `UNAUTHORIZED` | Check the configured issuer, audience, organization and requesting user. |
+
+Check mode exits 0 when a saved login is available, 2 when the vault responds
+but needs action, and 1 on a connection or configuration error. A successful
+status check does not test model access.
 
 ## What the Cloud identity can do
 

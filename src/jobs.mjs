@@ -7,6 +7,7 @@ import { SafeError, privateDir, atomicWrite } from './files.mjs';
 import { CredentialSession } from './vault-client.mjs';
 import { workerClient } from './connection.mjs';
 import { codexCommand } from './codex-command.mjs';
+import { onboardingStatus } from './onboarding-status.mjs';
 
 export { CODEX_PACKAGE } from './codex-command.mjs';
 const LIMIT = 32_000;
@@ -69,9 +70,8 @@ export class JobManager {
   }
 
   async authStatus() {
-    const status = await this.vault().request('/v1/status');
     return {
-      ...status, billing: 'chatgpt', live_access_verified: false,
+      ...onboardingStatus(await this.vault().request('/v1/status')), billing: 'chatgpt',
       note: 'A completed Codex turn verifies model access; subscription limits and revocation still apply.',
     };
   }
