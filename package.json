@@ -1,0 +1,18 @@
+{
+  "name": "codex-on-devin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Run Codex in Devin session machines with reusable ChatGPT authentication",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "vault": "node server/vault.mjs",
+    "configure": "node bin/configure-vault.mjs",
+    "setup": "node bin/setup.mjs",
+    "test": "node --test",
+    "test:integration": "RUN_INTEGRATION_TESTS=1 node --test",
+    "check": "node bin/check.mjs"
+  }
+}

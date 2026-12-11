@@ -1,0 +1,13 @@
+node_modules/
+*.env
+.env
+*.local
+data/
+.codex-on-devin/
+auth.json
+*.zip
+coverage/
+.local/
+*.local.json
+__pycache__/
+*.pyc

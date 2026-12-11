@@ -1,0 +1,19 @@
+services:
+  vault:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 40s
+    environment:
+      VAULT_ENCRYPTION_KEY: ${VAULT_ENCRYPTION_KEY:?Run npm run configure first}
+      VAULT_TOKEN: ${VAULT_TOKEN:?Run npm run configure first}
+      VAULT_ADMIN_TOKEN: ${VAULT_ADMIN_TOKEN:?Run npm run configure first}
+    volumes:
+      - vault-data:/data
+    ports:
+      - "127.0.0.1:8787:8787"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  vault-data:

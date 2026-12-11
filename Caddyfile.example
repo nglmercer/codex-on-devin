@@ -1,0 +1,5 @@
+# Put this on the same host as the vault and replace the hostname.
+# Run Caddy on the host (not inside a different container network).
+codex-vault.example.com {
+    reverse_proxy 127.0.0.1:8787
+}

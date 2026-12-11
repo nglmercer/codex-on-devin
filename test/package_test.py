@@ -1,0 +1,58 @@
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+
+spec = importlib.util.spec_from_file_location('release_package', Path(__file__).resolve().parent.parent / 'bin/package.py')
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+class ReleasePackageTests(unittest.TestCase):
+    def sources(self, root):
+        for name in module.FILES:
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('source')
+        for name in module.DIRECTORIES:
+            directory = root / name
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / 'source.txt').write_text('source')
+
+    def test_local_credentials_and_project_mcp_configuration_are_not_packaged(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.sources(root)
+            for name in ('.local/desktop-test/worker.env', '.devin/mcp_config.local.json', 'data/vault.enc.json'):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('private-sentinel')
+            output = root / 'release.zip'
+            module.package_release(root, output)
+            with zipfile.ZipFile(output) as bundle:
+                self.assertIn('.devin-plugin/source.txt', bundle.namelist())
+                for name in bundle.namelist():
+                    self.assertNotIn(b'private-sentinel', bundle.read(name))
+
+    def test_private_file_in_distributed_sources_aborts_packaging(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.sources(root)
+            (root / '.devin-plugin/worker.env').write_text('private-sentinel')
+            with self.assertRaises(ValueError):
+                module.package_release(root, root / 'release.zip')
+
+    def test_symlink_to_private_file_aborts_packaging(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.sources(root)
+            secret = root / 'private.txt'
+            secret.write_text('private-sentinel')
+            (root / 'src/linked.txt').symlink_to(secret)
+            with self.assertRaises(ValueError):
+                module.package_release(root, root / 'release.zip')
+
+
+if __name__ == '__main__':
+    unittest.main()

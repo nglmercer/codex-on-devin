@@ -1,0 +1,64 @@
+# Validation — 2026-12-11
+
+## Original restricted-environment checks
+
+- Runtime: Node.js 26.15.0, Linux.
+- `node --test --test-isolation=none`: 15 passed, 0 failed, 2 skipped.
+- `npm run check`: JavaScript, Bash launcher and manifest checks passed.
+- Installed Codex CLI 0.177.1 accepts the configured global flags and resume command help.
+- This environment did not run real OpenAI inference. It denies socket listeners and subprocess pipe operations needed by the two opt-in integration tests.
+
+## User-supplied Devin acceptance report
+
+The user supplied a report from a separate Devin agent running in a normal local
+terminal. The following results are recorded from that report, rather than
+claimed as live account tests repeated by the restricted environment:
+
+- Devin CLI: 3000.17.16 (fd34b432f577); Node.js 26.15.0; npm 12.3; Codex CLI 0.177.1; Linux 7.6-3-cachyos x86_64.
+- `npm run check` passed before and after the reported .gitignore change.
+- `npm run test:integration`: 17 passed, 0 failed, 0 skipped, before and after that change.
+- Plugin installation succeeded at local scope, without an organization-policy exception.
+- A fresh Devin CLI session loaded the native plugin with worker.env values inherited by the parent process. `codex_auth_status` confirmed saved credentials and a free account lease.
+- Official device authorization completed once. The local vault remained configured, with revision 1, busy false and recovery_required false at the end of the reported test.
+- Real read-only Codex tasks returned CODEX_DEVIN_SMOKE_OK and succeeded.
+- `codex_resume` preserved the original thread, working directory and sandbox, and returned CODEX_DEVIN_RESUME_OK.
+- Cancellation terminated a controlled sleep task and released the account lease.
+- An explicit `codex_get` returned an already completed task without another inference request.
+- A second MCP process/session completed a real task with the same saved account and no new device authorization.
+- npx download was slow; setup succeeded using the already installed matching CLI through CODEX_BINARY.
+- `.local/` and `*.local.json` were added to .gitignore. Private env files and state retained restricted permissions.
+
+### Desktop connection distinction
+
+The already running Desktop plugin process had not inherited the worker
+connection values and returned the expected CONFIG error. The tester therefore
+used `.devin/mcp_config.local.json` with the same server name, invoking Node with
+`--env-file` and the private worker.env path. That project MCP entry replaced the
+plugin server entry without duplicating it. Other existing MCP entries were
+preserved. Temporary test-specific permission rules were local configuration,
+not part of the distributed plugin.
+
+This validates the native loader in a fresh CLI session and the MCP route in
+Desktop. It does not establish that an existing Desktop process automatically
+receives a newly configured plugin connection.
+
+### Version cross-check
+
+The supplied report called the plugin v0.0. A subsequent read-only
+`devin --process-model in-process plugins info codex-on-devin` returned **0.1.0**,
+matching package.json, the plugin manifest and MCP server metadata. No source
+version change was needed.
+
+## Still pending
+
+- A persistent vault deployed over HTTPS and a real two-VM Devin Cloud acceptance test.
+- A real OAuth token renewal carried from one VM to another. Revision 1 in the supplied report does not itself demonstrate a refresh-token rotation; automated tests cover simulated rotation.
+- Desktop connection setup through the native plugin's saved credentials UI, without relying on a project MCP override.
+- CI execution on Node 22 and 24. The workflow is configured, but no CI run is claimed. GitHub Actions may remain unavailable because of the user's billing restrictions; record that as pending verification rather than treating it as a pass.
+- Source repository publication, release and marketplace submission.
+
+## Release packaging follow-up
+
+- A source allowlist now excludes the live test's `.local/`, `.devin/` and `data/` directories from release ZIPs.
+- Three packaging checks passed locally: private state exclusion, rejection of a secret file accidentally added inside distributed sources, and rejection of a symlink to private content.
+- No real account tokens or private test configuration were read to prepare the release package.
