@@ -25,8 +25,10 @@ Credentials are maintained by the private vault. Never read, display, copy into
 chat, or commit auth.json, vault.env or worker.env. Never ask the user to paste
 ChatGPT tokens into chat. For a prepared personal Cloud distribution, use the status result's
 `next_action`: `reuse_existing_login` needs no action from the user;
-`authorize_once` means run the bundled `bin/onboard.mjs` and hand off only the
-official device authorization; `wait` means another job holds the lease;
+`authorize_once` means tell the owner to run
+`npm run onboard -- --confirm-private-session` in their trusted private VM
+terminal and complete the official device authorization. Never run the login
+command yourself or relay a device code; `wait` means another job holds the lease;
 `operator_recovery` means stop and notify the vault operator. Onboarding does
 not perform inference. If status returns a connection error, report its code
 and leave the account untouched. In particular, `CONFIG` means the Cloud

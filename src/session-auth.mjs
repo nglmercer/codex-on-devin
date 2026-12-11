@@ -50,7 +50,7 @@ export async function sessionStatus(home) {
   const status = onboardingStatus({ configured, revision: 0, busy, recovery_required: false });
   delete status.revision;
   return {
-    ...status, auth_scope: 'session', location: 'devin_cloud_vm', persists_across_vms: false,
+    ...status, auth_scope: 'session', login_reuse: 'this_vm_only', location: 'devin_cloud_vm', persists_across_vms: false,
     ...(status.request_device_login ? {
       authorization_location: 'current_cloud_session',
       guidance: 'No Codex login is saved in this VM. If you want to sign in here, run npm run session:login -- --confirm-private-session from the extracted plugin bundle in the VM terminal. Complete the official device login yourself. There is no PC or vault connection in this mode.',

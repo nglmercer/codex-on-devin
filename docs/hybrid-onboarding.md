@@ -12,7 +12,8 @@ for Cloud. No production vault service is hosted by this project.
 | Path | First use | Worker authentication | Persistent account state |
 | --- | --- | --- | --- |
 | Local/Desktop | Automatic onboarding, then official device login if needed | Private local worker configuration | Vault on that PC |
-| Prepared Cloud bundle | Devin runs bundled onboarding and presents device login if needed | Session OIDC identity, without a manual vault token | The same persistent HTTPS vault |
+| Prepared Cloud bundle (cross-VM reuse) | Owner completes official device authorization only if the vault has no saved login | Session OIDC identity, without a manual vault token | The same persistent HTTPS vault |
+| Optional VM-only bundle | Owner authorizes in each new VM that does not have a saved login | No vault | Current VM only |
 
 Both paths use one authoritative vault for the account. Deploying a second copy
 of its credentials is not failover and can create token-renewal races.
@@ -51,9 +52,18 @@ Deploy a single vault with persistent storage and HTTPS using the
 [operator guide](operator-setup.md). Keep its existing key, volume and account.
 Do not create an empty replacement to add Cloud support.
 
-A PC with a stable HTTPS tunnel can host it, but must remain on. An always-on
-server allows Cloud jobs to run while the PC is off. The project does not
-provision a domain, tunnel or hosting account automatically.
+To work with the PC off, use an **existing approved always-on private host**
+with durable storage and an existing private route from Devin Cloud. Keep the
+vault listener on loopback behind TLS on the private interface; do not forward
+the raw port or use an anonymous public tunnel. A PC-hosted vault does not meet
+the PC-off requirement. Infrastructure, DNS, and permissions are operator
+decisions; the plugin never provisions them automatically.
+
+First use a separate test-only vault with fake state. For a real account, choose
+one authoritative deployment and use only trusted private runners and workloads.
+If migrating the existing account rather than doing a fresh official
+authorization, perform a separately approved controlled migration following
+the operator guide; do not run two independent copies of the same credentials.
 
 ### 2. Bind the vault to one personal Devin identity
 
@@ -120,7 +130,7 @@ It returns a JSON result and never starts the vault, signs in, or runs a model.
 | Result | Next step |
 | --- | --- |
 | `reuse_existing_login` | Use the existing account without another device login. |
-| `authorize_once` | Run the bundled `bin/onboard.mjs` and hand off official device authorization once. |
+| `authorize_once` | The owner runs `npm run onboard -- --confirm-private-session` in the trusted private VM terminal; never post a device code in chat. |
 | `wait` | Wait for the current job to release the lease. |
 | `operator_recovery` | Stop and contact the vault operator. |
 | `CONFIG` / `configure_connection` | Install the prepared bundle with the approved HTTPS origin; don't start a VM-local vault. |

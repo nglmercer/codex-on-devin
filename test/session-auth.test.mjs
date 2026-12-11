@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFile } from 'node:child_process';
@@ -89,7 +89,8 @@ integration('session-only ZIP uses the real launcher and can run a fake Codex tu
       return reply.result;
     };
     const status = () => call('tools/call', { name: 'codex_auth_status' });
-    assert.equal((await call('initialize', { protocolVersion: '2025-06-18' })).serverInfo.version, '0.4.0');
+    const metadata = JSON.parse(await readFile(join(bundle, 'package.json'), 'utf8'));
+    assert.equal((await call('initialize', { protocolVersion: '2025-06-18' })).serverInfo.version, metadata.version);
     assert.equal((await status()).structuredContent.auth_scope, 'session');
     assert.equal((await status()).structuredContent.request_device_login, true);
     await assert.rejects(exec(process.execPath, [join(bundle,'bin/session-login.mjs'),'--confirm-private-session'],

@@ -10,14 +10,14 @@ import { SafeError } from '../src/files.mjs';
 import { onboardingFailure } from '../src/onboarding-status.mjs';
 
 await operatorCommand(async () => {
-  const args = argumentsFor({ check: { type: 'boolean' }, local: { type: 'boolean' }, dir: { type: 'string' }, project: { type: 'string' }, replace: { type: 'boolean' } });
+  const args = argumentsFor({ 'confirm-private-session': { type: 'boolean' }, check: { type: 'boolean' }, local: { type: 'boolean' }, dir: { type: 'string' }, project: { type: 'string' }, replace: { type: 'boolean' } });
   if (args.help) {
-    console.log('Noninteractive preflight: npm run --silent onboard -- --check\nPrepared Cloud bundle: npm run onboard (official device authorization only if no login is saved)\nLocal: npm run onboard -- --local [--dir /existing/private/vault] [--project /project] [--replace]\nNo inference is performed.');
+    console.log('Noninteractive preflight: npm run --silent onboard -- --check\nPrepared Cloud bundle: npm run onboard -- --confirm-private-session (trusted VM terminal; skips authorization if already configured)\nLocal: npm run onboard -- --local [--dir /existing/private/vault] [--project /project] [--replace]\nNo inference is performed.');
     return;
   }
   if (preparedSessionMode()) throw new SafeError('CONFIG', 'This bundle uses VM-only authorization. Run verify or session:login; no vault is used.');
   if (args.check) {
-    if (args.local || args.dir !== undefined || args.project !== undefined || args.replace) {
+    if (args.local || args.dir !== undefined || args.project !== undefined || args.replace || args['confirm-private-session']) {
       throw new SafeError('CONFIG', '--check cannot be combined with local onboarding options');
     }
     try {
@@ -35,6 +35,7 @@ await operatorCommand(async () => {
     await import('./setup.mjs');
     return;
   }
+  if (args['confirm-private-session']) throw new SafeError('CONFIG', 'Use --confirm-private-session without --local for prepared Cloud onboarding.');
   if (preparedCloudEnvironment() || declaredCloudSession()) {
     throw new SafeError('CONFIG', 'This Cloud installation cannot create a local vault. Reuse the configured HTTPS vault.');
   }

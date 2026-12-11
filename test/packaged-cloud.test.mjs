@@ -112,7 +112,8 @@ integration('Cloud ZIP: independent Linux launcher workers share a dummy vault o
         '-keyout', tlsKey, '-out', cert], { env });
       const oidc = generateKeyPairSync('rsa', { modulusLength: 2048 });
       const keys = [{ ...oidc.publicKey.export({ format: 'jwk' }), alg: 'RS256', use: 'sig', kid: 'fixture' }];
-      store = await VaultStore.open({ directory: join(root, 'vault'), key: randomBytes(32).toString('hex') });
+      const storeOptions = { directory: join(root, 'vault'), key: randomBytes(32).toString('hex') };
+      store = await VaultStore.open(storeOptions);
       let vaultHandler;
       let jwksRequests = 0;
       service = httpsServer({ key: await readFile(tlsKey), cert: await readFile(cert) }, (req, res) => {
@@ -144,10 +145,11 @@ integration('Cloud ZIP: independent Linux launcher workers share a dummy vault o
             }).on('error', reject);
           });
         } });
-      const vault = createVaultServer(store, {
+      const vaultOptions = {
         token: randomBytes(32).toString('hex'), adminToken: randomBytes(32).toString('hex'), verifyIdentity,
-      });
-      [vaultHandler] = vault.listeners('request');
+      };
+      const wireVault = () => { [vaultHandler] = createVaultServer(store, vaultOptions).listeners('request'); };
+      wireVault();
 
       const zip = join(root, 'cloud.zip');
       await execute('python3', [join(source, 'bin/package.py'), '--cloud-url', origin, '--output', zip], { env });
@@ -182,7 +184,7 @@ exec cat "$HOME/dummy-oidc.jwt"
         workers.push(mcp);
         assert.equal((await mcp.call('initialize', { protocolVersion })).protocolVersion, protocolVersion);
         await mcp.call('tools/list');
-        return { mcp, bundle, capture, data };
+        return { mcp, bundle, capture, data, home, fake };
       }
 
       const first = await freshWorker('fixture-worker-a');
@@ -194,8 +196,32 @@ exec cat "$HOME/dummy-oidc.jwt"
       assert.equal(empty.result.request_device_login, true);
       assert.equal(await access(first.data).then(() => true, () => false), false, 'Status must not create account state');
 
-      // Seed only known dummy login state; never run device login, even against the fixture.
-      await store.transact('initialize', { credentials: credentials() });
+      const fakeLogin = join(base, 'fixture-device-login');
+      const calls = join(root, 'fake-login-calls');
+      // Exercise the production onboarding and the live vault PUT with dummy
+      // state. The test binary never opens a login page or calls a provider.
+      await writeFile(fakeLogin, `#!/usr/bin/env node
+import { appendFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+if (!process.stdout.isTTY || !process.argv.includes('--device-auth') || process.env.OPENAI_API_KEY) process.exit(2);
+await appendFile(process.env.FIXTURE_LOGIN_CALLS, 'device-login\\n');
+await writeFile(join(process.env.CODEX_HOME, 'auth.json'), ${JSON.stringify(JSON.stringify(credentials()))}, { mode: 0o600 });
+`, { mode: 0o700 });
+      const onboard = (worker, useTerminal) => {
+        const cmd = join(worker.bundle, 'bin/onboard.mjs');
+        const options = {
+          cwd: worker.bundle,
+          env: { HOME: worker.home, PATH: `${base}:${path}`, NODE_EXTRA_CA_CERTS: cert,
+            CODEX_BINARY: fakeLogin, FIXTURE_LOGIN_CALLS: calls, OPENAI_API_KEY: 'forbidden' },
+        };
+        return useTerminal ? execute('script', ['-q', '-e', '-c', `node "${cmd}" --confirm-private-session`, '/dev/null'], options)
+          : execute(process.execPath, [cmd, '--confirm-private-session'], options);
+      };
+      await assert.rejects(onboard(first, false), (error) => error.code === 1 && /trusted private VM terminal/.test(error.stderr));
+      assert.equal((await check(first)).result.configured, false);
+      const saved = await onboard(first, true);
+      assert.match(saved.stdout, /account saved/);
+      assert.ok(!saved.stdout.includes(sentinel));
       const second = await freshWorker('fixture-worker-b');
       const wrong = await freshWorker('fixture-other-user', { requesting_user_id: 'fixture-unauthorized' });
       const rejected = await check(wrong);
@@ -226,8 +252,24 @@ exec cat "$HOME/dummy-oidc.jwt"
       assert.equal(complete.result.status, 'succeeded');
       assert.equal((await check(second)).result.revision, 2);
       assert.equal((await check(second)).result.request_device_login, false);
-      assert.equal((await work(second, { wait_seconds: 5 })).result.status, 'succeeded');
-      const captured = JSON.parse(await readFile(second.capture, 'utf8'));
+      // No previous conversation, worker directory, or in-memory vault state.
+      await first.mcp.close();
+      workers.splice(workers.indexOf(first.mcp), 1);
+      await store.close();
+      store = await VaultStore.open(storeOptions);
+      wireVault();
+      const fresh = await freshWorker('fixture-worker-fresh');
+      const reused = await check(fresh);
+      assert.equal(reused.result.auth_scope, 'personal_cloud_vault');
+      assert.equal(reused.result.login_reuse, 'eligible_vms_same_vault');
+      assert.equal(reused.result.next_action, 'reuse_existing_login');
+      assert.equal(reused.result.request_device_login, false);
+      assert.equal(reused.result.revision, 2);
+      const noLogin = await onboard(fresh, false);
+      assert.match(noLogin.stdout, /no login needed/);
+      assert.equal(await readFile(calls, 'utf8'), 'device-login\n');
+      assert.equal((await work(fresh, { wait_seconds: 5 })).result.status, 'succeeded');
+      const captured = JSON.parse(await readFile(fresh.capture, 'utf8'));
       assert.ok(captured.auth.tokens.refresh_token === `${sentinel}-rotated`, 'Second independent worker did not load the rotated dummy state');
       assert.equal(store.status().revision, 3);
       assert.equal(store.status().busy, false);

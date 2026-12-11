@@ -18,8 +18,8 @@ knowledge:
       Install the prepared personal Codex on Devin Cloud bundle. The worker
       detects the pinned CLI and authenticates with Devin workload identity.
       Use codex_auth_status first. Reuse an existing configured account.
-      Run the bundled bin/onboard.mjs only if next_action is authorize_once.
-      Hand off the official device-code login; no inference is needed.
+      For authorize_once, direct the owner to run npm run onboard -- --confirm-private-session
+      in their trusted private VM terminal. Never relay a device code. No inference is needed.
       On a connection error, report the blocker without creating a local vault.
       Each session reads and saves renewed authentication in the same external
       vault; snapshots do not persist credential updates. Never run an

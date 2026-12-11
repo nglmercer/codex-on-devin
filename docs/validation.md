@@ -1,5 +1,17 @@
 # Validation — 2026-12-11
 
+## v0.4.1 persistent Cloud reuse
+
+- The packaged Cloud test now authorizes exactly once through the real
+  onboarding command in a pseudo-terminal using only a fake Codex binary.
+  Noninteractive authorization is rejected. The test stops the first worker,
+  reopens the encrypted vault from disk, and starts a fresh worker with no
+  local state or prior conversation. It uses the rotated simulated credentials
+  with no second authorization.
+- This does not verify an actual Devin plan, private route, production OIDC or
+  a real OpenAI login or token renewal. Deploy a dedicated test-only vault and
+  complete the real two-VM staging checks before touching personal credentials.
+
 ## v0.4.0 optional single-VM login
 
 - 44 Node tests and five package tests passed on CachyOS. A real stdio

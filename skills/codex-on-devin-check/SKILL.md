@@ -51,7 +51,10 @@ install anything, open a login, create a vault, or change permissions.
      Do not initiate it as part of this check. For `current_cloud_session`,
      tell the owner to open the private VM terminal and run
      `npm run session:login -- --confirm-private-session` from the session-only
-     bundle; never relay a device code. For other locations use the vault workflow.
+     bundle. For `prepared_cloud_session`, have the owner run
+     `npm run onboard -- --confirm-private-session` in their private VM terminal.
+     Neither flow should relay a device code. For `trusted_vault_host`, use
+     only the trusted host’s vault workflow.
    - `wait`: account in use; leave the active job alone.
    - `operator_recovery`: stop; use the operator workflow only with approval.
    - `CONFIG`, `IDENTITY_UNAVAILABLE`, `VAULT_UNREACHABLE`, `UNAUTHORIZED`

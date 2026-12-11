@@ -1,7 +1,9 @@
 # Codex on Devin
 
 Run the official **Codex CLI on your Devin session machine** using your own
-ChatGPT account. Authorize once; later sessions reuse the latest saved login.
+ChatGPT account. For **one authorization across new private Devin Cloud VMs**,
+use the persistent personal Cloud vault. It does not depend on previous
+conversations or your PC being online if the vault is hosted separately.
 
 Devin delegates a task to Codex in the same workspace and receives its result.
 Your ChatGPT plan's model access and usage limits still apply. This is an
@@ -18,13 +20,14 @@ usable account credentials at runtime. See [OpenAI’s guidance](https://learn.c
 
 ## Project status
 
-Version **0.4.0** targets Linux Devin CLI/Desktop and Devin Cloud workers with
+Version **0.4.1** targets Linux Devin CLI/Desktop and Devin Cloud workers with
 Node.js 22 or later. It uses `@openai/codex@0.177.1`.
 
 | Path | Implementation | Validation |
 | --- | --- | --- |
 | Local/Desktop | Automatic vault setup, device login and project MCP configuration | Earlier v0.1.0 real-account test passed; current onboarding has automated coverage and still needs live acceptance |
-| Cloud | Personal OIDC distribution backed by a persistent HTTPS vault | Packaged HTTPS/OIDC and simulated refresh checks passed; two real VMs are unverified |
+| Cloud, reuse across VMs (recommended) | Personal OIDC bundle backed by one persistent HTTPS vault | One simulated authorization, vault restart, fresh worker and rotated state reuse passed locally; real VMs unverified |
+| Cloud, single-VM fallback | Login stays inside that VM; no persistent backend | Packaged with fake authorization tests; no cross-VM reuse |
 | CI | Node 22/24 workflow included | Pending; the repository owner's Actions usage is billing-blocked |
 
 **No hosted vault service is provided.** The intended Cloud experience is
@@ -80,9 +83,10 @@ You can verify the same vault from a terminal without a Devin agent turn:
 These terminal checks test the vault, not whether the MCP was loaded. A saved
 login is not evidence of model access or of credential renewal across machines.
 
-## Use Codex in one Cloud VM without a PC or vault
+## Use Codex in one Cloud VM without a PC or vault (fallback)
 
-Use a trusted, private Linux VM. Install the optional **session login** ZIP at
+This is not the recommended Cloud installation if you need to reuse
+authorization from a new VM. Use a trusted, private Linux VM. Install the optional **session login** ZIP at
 personal scope in place of the vault distribution (same plugin identity). An
 operator can build it with:
 
@@ -113,8 +117,11 @@ Install the operator-provided Cloud ZIP at **personal scope** in Devin's
 `next_action`. The operator can also run `npm run --silent verify`
 from the extracted bundle to check the connection without signing in.
 
-If the vault is reachable and no account is saved, Devin runs the bundled
-onboarding and shows the official Codex device authorization. Once completed, new VMs obtain their own Devin
+If the vault is reachable and no account is saved, the check returns
+`authorize_once`. The owner runs `npm run onboard -- --confirm-private-session`
+from the extracted bundle in a private VM terminal and completes official
+Codex device authorization. If a login is already saved, the check returns
+`reuse_existing_login` without starting authorization. Once completed, new VMs obtain their own Devin
 workload identity and reuse the same account without copied vault tokens.
 If an account is already configured, no new login is performed.
 
@@ -206,7 +213,7 @@ integrations remain skipped. Live account checks are separate.
 Build a source ZIP:
 
 ```bash
-python3 bin/package.py --output /path/to/codex-on-devin-v0.4.0.zip
+python3 bin/package.py --output /path/to/codex-on-devin-v0.4.1.zip
 ```
 
 The allowlist excludes private runtime state, env files and local Devin overrides.

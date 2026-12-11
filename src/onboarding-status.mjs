@@ -6,7 +6,7 @@ export const ONBOARDING_INSTRUCTIONS = [
   'The authorized worker receives usable account credentials. Use only trusted private runners and trusted workloads; not public CI or shared or untrusted VMs.',
   'Call codex_auth_status before the first Codex task and follow next_action.',
   'Ask for official device authorization only when request_device_login is true.',
-  'Follow authorization_location: current_cloud_session is explicit VM-only mode, use only the owner’s interactive official device flow there; prepared_cloud_session uses bundled vault onboarding.',
+  'Follow authorization_location: current_cloud_session is explicit VM-only mode, use only the owner’s interactive official device flow there; prepared_cloud_session uses npm run onboard -- --confirm-private-session in the owner’s private VM terminal.',
   'If authorization_location is trusted_vault_host, perform vault setup on that host instead.',
   'A configuration, network, or Devin identity error is not a reason to sign in again.',
   'Never create a VM-local vault as a fallback, copy credentials, or recover a lease automatically.',
@@ -59,10 +59,12 @@ export function onboardingStatus(status, { preparedCloud = false } = {}) {
   const request_device_login = next_action === 'authorize_once';
   const authorization_location = preparedCloud ? 'prepared_cloud_session' : 'trusted_vault_host';
   const guidance = request_device_login
-    ? `${STATUS_GUIDANCE.authorize_once} ${preparedCloud ? 'Run the bundled bin/onboard.mjs in the prepared Cloud session.' : 'Run account setup on the trusted vault host, not on a Cloud VM.'}`
+    ? `${STATUS_GUIDANCE.authorize_once} ${preparedCloud ? 'Have the owner run npm run onboard -- --confirm-private-session in the trusted private VM terminal. The official login code must not be sent to chat.' : 'Run account setup on the trusted vault host, not on a Cloud VM.'}`
     : STATUS_GUIDANCE[next_action];
   return { configured, revision, busy, recovery_required, next_action, guidance, request_device_login,
     ...(request_device_login ? { authorization_location } : {}),
+    auth_scope: preparedCloud ? 'personal_cloud_vault' : 'vault',
+    ...(preparedCloud ? { login_reuse: 'eligible_vms_same_vault' } : {}),
     ready: next_action === 'reuse_existing_login', live_access_verified: false };
 }
 
