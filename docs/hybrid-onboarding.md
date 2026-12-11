@@ -103,7 +103,13 @@ The source checkout is unchanged. The standard and prepared distributions use
 the same plugin identity: choose one per installation rather than duplicate MCPs.
 
 Install the prepared ZIP at **personal scope** using Customize → Plugins.
-Start a new Linux VM. Devin checks `codex_auth_status` and follows `next_action`.
+Start a new Linux VM. The MCP announces the onboarding workflow during
+initialization. Devin checks `codex_auth_status` and follows `next_action` and
+`guidance`. Only `request_device_login: true` calls for device authorization.
+Use `authorization_location` to choose between the prepared Cloud session and
+the trusted vault host.
+Connection errors carry their own next action and never request a new login.
+The MCP does not need a custom user prompt to explain these cases.
 When the plugin is not yet installed, the same read-only check can be run from
 the extracted prepared bundle with `npm run --silent onboard -- --check`.
 It returns a JSON result and never starts the vault, signs in, or runs a model.
@@ -114,10 +120,10 @@ It returns a JSON result and never starts the vault, signs in, or runs a model.
 | `authorize_once` | Run the bundled `bin/onboard.mjs` and hand off official device authorization once. |
 | `wait` | Wait for the current job to release the lease. |
 | `operator_recovery` | Stop and contact the vault operator. |
-| `CONFIG` | Install the prepared bundle with the approved HTTPS origin; don't start a VM-local vault. |
-| `IDENTITY_UNAVAILABLE` | Check the blueprint and the VM's Devin identity helper. |
-| `VAULT_UNREACHABLE` | Check the HTTPS route from that VM to the existing vault. |
-| `UNAUTHORIZED` | Check the configured issuer, audience, organization and requesting user. |
+| `CONFIG` / `configure_connection` | Install the prepared bundle with the approved HTTPS origin; don't start a VM-local vault. |
+| `IDENTITY_UNAVAILABLE` / `prepare_devin_oidc` | Check the blueprint and the VM's Devin identity helper. |
+| `VAULT_UNREACHABLE` / `check_vault_route` | Check the HTTPS route from that VM to the existing vault. |
+| `UNAUTHORIZED` / `verify_vault_access` | Check the configured issuer, audience, organization and requesting user. |
 
 Check mode exits 0 when a saved login is available, 2 when the vault responds
 but needs action, and 1 on a connection or configuration error. A successful

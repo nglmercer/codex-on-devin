@@ -6,7 +6,7 @@ import { parseEnv } from 'node:util';
 import { atomicWrite, SafeError } from './files.mjs';
 import { vaultUrl } from './vault-client.mjs';
 import { workerClient } from './connection.mjs';
-import { connectionEnvironment } from './deployment.mjs';
+import { connectionEnvironment, preparedCloudEnvironment } from './deployment.mjs';
 import { onboardingStatus } from './onboarding-status.mjs';
 
 const fail = (message) => new SafeError('CONFIG', message);
@@ -87,7 +87,7 @@ export async function connectionStatus({ env, client }) {
   const url = vaultUrl(env.CODEX_VAULT_URL);
   client ??= workerClient(env);
   return {
-    ...onboardingStatus(await client.request('/v1/status')),
+    ...onboardingStatus(await client.request('/v1/status'), { preparedCloud: Boolean(preparedCloudEnvironment()) }),
     transport: url.startsWith('https:') ? 'https' : 'loopback',
   };
 }

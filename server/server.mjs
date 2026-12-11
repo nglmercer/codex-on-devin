@@ -2,10 +2,12 @@
 import { JobManager } from '../src/jobs.mjs';
 import { TOOLS, callTool } from '../src/protocol.mjs';
 import { SafeError } from '../src/files.mjs';
+import { ONBOARDING_INSTRUCTIONS, onboardingFailure } from '../src/onboarding-status.mjs';
 
 const manager = new JobManager();
 const versions = ['2025-06-18', '2025-03-26', '2024-11-05'];
 let initialized = false;
+let negotiatedVersion;
 let stopping = false;
 const pending = new Set();
 const send = (message) => { if (!process.stdout.destroyed) process.stdout.write(`${JSON.stringify(message)}\n`); };
@@ -19,9 +21,11 @@ async function dispatch(message) {
   if (message.id === undefined) return;
   if (message.method === 'initialize') {
     initialized = true;
+    negotiatedVersion = versions.includes(message.params?.protocolVersion) ? message.params.protocolVersion : versions[0];
     send({ jsonrpc: '2.0', id: message.id, result: {
-      protocolVersion: versions.includes(message.params?.protocolVersion) ? message.params.protocolVersion : versions[0],
+      protocolVersion: negotiatedVersion,
       capabilities: { tools: {} }, serverInfo: { name: 'codex-on-devin', version: '0.2.0' },
+      instructions: ONBOARDING_INSTRUCTIONS,
     } });
     return;
   }
@@ -31,13 +35,19 @@ async function dispatch(message) {
   if (message.method !== 'tools/call') { fail(message.id, -32601, 'Method not found'); return; }
   try {
     const result = await callTool(manager, message.params?.name, message.params?.arguments);
+    if (negotiatedVersion === '2025-06-18' && message.params.name === 'codex_auth_status') {
+      result.structuredContent = JSON.parse(result.content[0].text);
+    }
     send({ jsonrpc: '2.0', id: message.id, result });
   } catch (error) {
+    const diagnostic = onboardingFailure(error, { authCheck: message.params?.name === 'codex_auth_status' });
+    const payload = diagnostic ?? {
+      error: error instanceof SafeError ? error.code : 'INTERNAL_ERROR',
+      message: error instanceof SafeError ? error.message : 'Operation failed; check configuration and session machine access',
+    };
     send({ jsonrpc: '2.0', id: message.id, result: {
-      isError: true, content: [{ type: 'text', text: JSON.stringify({
-        error: error instanceof SafeError ? error.code : 'INTERNAL_ERROR',
-        message: error instanceof SafeError ? error.message : 'Operation failed; check configuration and session machine access',
-      }) }],
+      isError: true, content: [{ type: 'text', text: JSON.stringify(payload) }],
+      ...(diagnostic && negotiatedVersion === '2025-06-18' ? { structuredContent: diagnostic } : {}),
     } });
   }
 }

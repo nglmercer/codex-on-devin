@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import { chmod, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setup, credentials, fixture, token, until } from '../support/testing.mjs';
@@ -70,6 +71,12 @@ integration('real stdio MCP completes a task and shuts down with no leaked accou
   try {
     const init = await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'codex-on-devin');
+    assert.match(init.result.instructions, /codex_auth_status/);
+    assert.match(init.result.instructions, /request_device_login/);
+    const status = await call('tools/call', { name: 'codex_auth_status', arguments: {} });
+    assert.equal(status.result.structuredContent.next_action, 'reuse_existing_login');
+    assert.equal(status.result.structuredContent.request_device_login, false);
+    assert.deepEqual(JSON.parse(status.result.content[0].text), status.result.structuredContent);
     assert.equal((await call('tools/list')).result.tools.length, 5);
     const response = await call('tools/call', { name: 'codex_start', arguments: { cwd: ctx.root, prompt: 'task', wait_seconds: 5 } });
     assert.equal(response.result.isError, false);
@@ -82,4 +89,32 @@ integration('real stdio MCP completes a task and shuts down with no leaked accou
     await new Promise((done) => ctx.server.close(done));
   }
   assert.equal((await ctx.client.request('/v1/status')).busy, false);
+});
+
+integration('MCP loaded without a Cloud connection tells the agent what to do, not to log in', async () => {
+  const execute = promisify(execFile);
+  for (const protocolVersion of ['2025-06-18', '2024-11-05']) {
+    const requests = [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion } },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'codex_auth_status', arguments: {} } },
+    ];
+    const launcher = new URL('../server/launch.sh', import.meta.url).pathname;
+    // Do not inherit the host's real vault configuration or tokens.
+    const script = 'printf "%s\\n" "$1" | "$2" "$3"';
+    const input = requests.map((request) => JSON.stringify(request)).join('\n');
+    const { stdout } = await execute('bash', ['-c', script, 'test', input, 'bash', launcher], {
+      env: { HOME: '/var/empty', PATH: process.env.PATH }, timeout: 5000,
+    });
+    const [init, status] = stdout.trim().split('\n').map(JSON.parse);
+    assert.equal(init.result.protocolVersion, protocolVersion);
+    assert.match(init.result.instructions, /Never create a VM-local vault/);
+    assert.equal(status.result.isError, true);
+    const payload = JSON.parse(status.result.content[0].text);
+    assert.equal(payload.error, 'CONFIG');
+    assert.equal(payload.next_action, 'configure_connection');
+    assert.match(payload.guidance, /private HTTPS origin/);
+    assert.equal(payload.request_device_login, false);
+    if (protocolVersion === '2025-06-18') assert.deepEqual(status.result.structuredContent, payload);
+    else assert.equal(status.result.structuredContent, undefined);
+  }
 });

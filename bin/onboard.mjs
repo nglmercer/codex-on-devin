@@ -7,6 +7,7 @@ import { localOnboarding } from '../src/local-onboarding.mjs';
 import { configureDesktop, connectionStatus } from '../src/operator.mjs';
 import { preparedCloudEnvironment } from '../src/deployment.mjs';
 import { SafeError } from '../src/files.mjs';
+import { onboardingFailure } from '../src/onboarding-status.mjs';
 
 await operatorCommand(async () => {
   const args = argumentsFor({ check: { type: 'boolean' }, local: { type: 'boolean' }, dir: { type: 'string' }, project: { type: 'string' }, replace: { type: 'boolean' } });
@@ -23,12 +24,7 @@ await operatorCommand(async () => {
       console.log(JSON.stringify(status));
       if (!status.ready) process.exitCode = 2;
     } catch (error) {
-      const safe = error instanceof SafeError;
-      console.log(JSON.stringify({
-        error: safe ? error.code : 'INTERNAL_ERROR',
-        message: safe ? error.message : 'Onboarding preflight failed',
-        live_access_verified: false,
-      }));
+      console.log(JSON.stringify(onboardingFailure(error, { authCheck: true })));
       process.exitCode = 1;
     }
     return;

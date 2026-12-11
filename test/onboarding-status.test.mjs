@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { JobManager } from '../src/jobs.mjs';
 import { callTool } from '../src/protocol.mjs';
-import { onboardingStatus } from '../src/onboarding-status.mjs';
+import { onboardingFailure, onboardingStatus } from '../src/onboarding-status.mjs';
+import { SafeError } from '../src/files.mjs';
 
 const exec = promisify(execFile);
 const entry = fileURLToPath(new URL('../bin/onboard.mjs', import.meta.url));
@@ -27,12 +28,40 @@ test('onboarding action prioritizes recovery and a live lease over login', () =>
     const status = onboardingStatus({ ...keys, ...fields, credentials: 'not-for-output' });
     assert.equal(status.next_action, expected);
     assert.equal(status.ready, expected === 'reuse_existing_login');
+    assert.equal(status.request_device_login, expected === 'authorize_once');
+    assert.equal(status.authorization_location, expected === 'authorize_once' ? 'trusted_vault_host' : undefined);
     assert.equal(status.live_access_verified, false);
     assert.equal(Object.hasOwn(status, 'credentials'), false);
   }
+  assert.equal(onboardingStatus(keys, { preparedCloud: true }).authorization_location, 'prepared_cloud_session');
   for (const invalid of [null, undefined, {}, { ...keys, revision: -1 }, { ...keys, revision: '0' }]) {
     assert.throws(() => onboardingStatus(invalid), { code: 'VAULT_RESPONSE' });
   }
+});
+
+test('every connection failure preserves its code and never requests device login', () => {
+  const failures = [
+    ['CONFIG', 'configure_connection'],
+    ['VAULT_UNREACHABLE', 'check_vault_route'],
+    ['IDENTITY_UNAVAILABLE', 'prepare_devin_oidc'],
+    ['UNAUTHORIZED', 'verify_vault_access'],
+    ['VAULT_RESPONSE', 'verify_vault_endpoint'],
+    ['NOT_CONFIGURED', 'check_auth_status'],
+    ['BUSY', 'wait'],
+    ['RECOVERY_REQUIRED', 'operator_recovery'],
+  ];
+  for (const [code, action] of failures) {
+    const actual = onboardingFailure(new SafeError(code, 'safe diagnostic'));
+    assert.equal(actual.error, code);
+    assert.equal(actual.next_action, action);
+    assert.equal(actual.request_device_login, false);
+    assert.equal(actual.ready, false);
+    assert.equal(Object.hasOwn(actual, 'configured'), false);
+  }
+  const unexpected = onboardingFailure(new Error('secret-not-for-output'), { authCheck: true });
+  assert.equal(unexpected.next_action, 'stop_and_report');
+  assert.equal(unexpected.request_device_login, false);
+  assert.ok(!JSON.stringify(unexpected).includes('secret-not-for-output'));
 });
 
 test('MCP auth status calls only /v1/status and emits an allowlisted decision', async () => {
@@ -61,6 +90,8 @@ test('CLI preflight emits CONFIG and does not initialize a new vault', async (t)
     assert.equal(error.code, 1);
     const response = JSON.parse(error.stdout);
     assert.equal(response.error, 'CONFIG');
+    assert.equal(response.next_action, 'configure_connection');
+    assert.equal(response.request_device_login, false);
     assert.equal(response.live_access_verified, false);
     return true;
   });
