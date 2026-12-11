@@ -70,7 +70,8 @@ export class VaultStore {
   async apply(action, input) {
     const state = this.state;
     if (action === 'status') return this.status();
-    if (action === 'import') {
+    if (action === 'import' || action === 'initialize') {
+      if (action === 'initialize' && state.credentials) throw new SafeError('ALREADY_CONFIGURED', 'Reconnect the account using the operator procedure', 409);
       if (state.lease) throw new SafeError('BUSY', 'A worker owns the account', 409);
       if (state.credentials && input.expected_revision !== state.revision) {
         throw new SafeError('REVISION_CONFLICT', 'Credentials exist; explicit revision required to replace them', 409);

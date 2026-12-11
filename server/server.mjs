@@ -21,7 +21,7 @@ async function dispatch(message) {
     initialized = true;
     send({ jsonrpc: '2.0', id: message.id, result: {
       protocolVersion: versions.includes(message.params?.protocolVersion) ? message.params.protocolVersion : versions[0],
-      capabilities: { tools: {} }, serverInfo: { name: 'codex-on-devin', version: '0.1.0' },
+      capabilities: { tools: {} }, serverInfo: { name: 'codex-on-devin', version: '0.2.0' },
     } });
     return;
   }

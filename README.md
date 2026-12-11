@@ -33,7 +33,30 @@ Ambas se encuentran en `skills/` y se distribuyen dentro del plugin. No añaden
 preaprobaciones de herramientas ni convierten una actualización en autorización
 para ejecutar pruebas con tu cuenta real.
 
-## Configuración inicial
+## Inicio automático
+
+En Desktop, el instalador prepara el almacenamiento y el MCP; solo necesitas
+completar el login oficial si todavía no guardaste tu cuenta:
+
+```bash
+npm run onboard -- --local --project /ruta/al/proyecto
+```
+
+Reutiliza una instalación existente con `--dir /ruta/privada/del/vault`. El
+worker puede volver a arrancar ese vault al abrir otra sesión. No se han cambiado
+las credenciales ni los procesos reales de tu instalación durante el desarrollo.
+
+Para Cloud se incluye una distribución preconfigurable con **identidad OIDC de
+Devin**, sin pedir al usuario que copie tokens del vault. El agente presenta el
+login de Codex una vez y las VMs siguientes reutilizan la cuenta. El operador
+debe desplegar el backend HTTPS y preparar el blueprint previamente; ese servicio
+todavía no está desplegado ni validado con dos VMs reales.
+
+Consulta [instalación automática y Cloud](docs/hybrid-onboarding.md) para el flujo
+completo y sus comprobaciones pendientes. Los pasos manuales de abajo sirven
+para operar el servicio o conectar entornos que no dispongan de OIDC.
+
+## Configuración manual del operador
 
 Necesitas Node.js 22+, acceso de tu cuenta a Codex y un equipo persistente para
 el almacén: tu servidor o PC accesible desde Devin. Las máquinas efímeras de
@@ -113,13 +136,21 @@ node --env-file=worker.env server/server.mjs
 
 ### Conexión en Devin Desktop
 
-La prueba real confirmó que una sesión nueva del CLI carga el plugin al heredar
+La prueba real de v0.1.0 confirmó que una sesión nueva del CLI carga el plugin al heredar
 los valores de `worker.env`. Un proceso de Desktop que ya estaba iniciado no
 recibió esas variables automáticamente. Si aparece `CONFIG` al llamar a
 `codex_auth_status`, completa la conexión del plugin y abre una sesión nueva.
 
-Para una prueba local también puedes usar `.devin/mcp_config.local.json` con el
-mismo nombre de servidor, haciendo que Node cargue el env por ruta:
+El nuevo configurador conserva los otros servidores y escribe solo rutas:
+
+```bash
+npm run desktop:configure -- --project /ruta/al/proyecto --worker-env /ruta/privada/worker.env
+```
+
+Si existe una entrada diferente del mismo servidor, revisarla y pasar `--replace`
+para actualizar únicamente esa entrada. El arranque automático del vault se
+prepara con `onboard --local`; este configurador independiente conecta uno que
+ya está disponible. La entrada tiene esta forma:
 
 ```json
 {
@@ -127,15 +158,17 @@ mismo nombre de servidor, haciendo que Node cargue el env por ruta:
     "codex-on-devin": {
       "command": "/ruta/absoluta/a/node",
       "args": [
-        "--env-file=/ruta/privada/worker.env",
-        "/ruta/al/proyecto/server/server.mjs"
+        "/ruta/al/proyecto/bin/worker.mjs",
+        "--env",
+        "/ruta/privada/worker.env"
       ]
     }
   }
 }
 ```
 
-Conserva los otros servidores si el archivo ya existe. En la prueba de Devin,
+El wrapper selecciona el archivo explícitamente, aunque Desktop haya heredado
+variables antiguas. No depende de la prioridad de `node --env-file`. En la prueba de Devin,
 esa entrada sustituyó la del plugin sin duplicarla. El JSON no necesita contener
 el token. Mantén el archivo como configuración local y fuera de Git. Esta opción
 prueba el MCP de proyecto; la conexión nativa del plugin es una comprobación
@@ -234,18 +267,20 @@ de operación y el modelo de confianza están en [docs/architecture.md](docs/arc
 | --- | --- |
 | `CODEX_VAULT_URL` | Origen HTTPS del almacén; HTTP solo para loopback en pruebas locales |
 | `CODEX_VAULT_TOKEN` | Clave del worker; guardada una vez en la conexión personal de Devin |
+| `CODEX_VAULT_AUTH` | `token` por defecto; `devin-oidc` en una distribución Cloud preparada |
 | `CODEX_PLUGIN_HOME` | Directorio privado de caché e historial; predeterminado `~/.codex-on-devin` |
-| `CODEX_BINARY` | Ruta a un CLI preinstalado; por defecto usa `npx -y @openai/codex@0.177.1` |
+| `CODEX_BINARY` | Ruta explícita de CLI; si falta, detecta la preinstalación dedicada y finalmente usa npx con versión fijada |
 | `CODEX_WORKSPACE_ROOT` | Límite opcional para los directorios de proyecto permitidos |
 
 Para preinstalar el CLI en tu blueprint y evitar la descarga en cada máquina:
 
 ```bash
-npm install -g @openai/codex@0.177.1
+npm install --global --prefix "$HOME/.local/share/codex-on-devin/cli-0.177.1" @openai/codex@0.177.1
 ```
 
-Configura después `CODEX_BINARY` con su ruta absoluta en el entorno del worker.
-Sin esa variable se usa deliberadamente la versión fijada por `npx`.
+El worker detecta esa instalación si su versión coincide. `deploy/devin-blueprint.yaml`
+incluye la preinstalación y la identidad OIDC. Una instalación global distinta
+requiere `CODEX_BINARY` explícito; nunca se selecciona una versión arbitraria del PATH.
 
 Los comandos de Codex usan `-a never`: las acciones que necesiten una aprobación
 no disponible fallarán. El plugin mantiene el sandbox; no activa automáticamente
@@ -262,8 +297,8 @@ npm run test:integration
 Las pruebas predeterminadas usan credenciales ficticias, transporte HTTP en
 memoria y un doble de procesos. Las pruebas de integración abren un listener TCP
 y procesos reales con un CLI simulado: prueban HTTP, stdio MCP, continuación y
-cancelación. Ninguna llama a OpenAI ni consume tu suscripción. GitHub Actions
-ejecuta ambas en Node 22 y 24.
+cancelación. Ninguna llama a OpenAI ni consume tu suscripción. El workflow de
+GitHub Actions está preparado para Node 22 y 24; su ejecución sigue pendiente.
 
 En entornos que impidan los pipes del runner, las pruebas sin procesos reales
 también pueden ejecutarse con `node --test --test-isolation=none`.
@@ -281,7 +316,7 @@ Para generar un ZIP de publicación que excluya el estado y la configuración
 privada de tu instalación local, usa:
 
 ```bash
-python3 bin/package.py --output /ruta/de/salida/codex-on-devin-v0.1.0.zip
+python3 bin/package.py --output /ruta/de/salida/codex-on-devin-v0.2.0.zip
 ```
 
 El empaquetador usa una lista explícita de archivos y directorios del proyecto;

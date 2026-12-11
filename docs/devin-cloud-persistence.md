@@ -67,6 +67,15 @@ recomienda convertir esas posibilidades en un backend anunciado sin verificarlas
 
 ## Decisión de implementación
 
+Actualización v0.2.0: se implementó una vía adicional usando la identidad de
+sesión OIDC documentada por Devin y su CLI oficial devin-oidc. Permite autenticar
+VMs sin copiar un token del vault. El backend fija organización y usuario, y
+sigue guardando credenciales renovadas y leases en el vault persistente; OIDC
+no convierte snapshots o secretos de Devin en almacenamiento mutable del login.
+La nueva vía tiene pruebas con identidades simuladas, no aceptación en Cloud.
+El despliegue previo y el primer login oficial se explican en
+[hybrid-onboarding.md](hybrid-onboarding.md).
+
 Mantener el vault actual para Cloud hasta verificar un contrato nativo equivalente.
 Usar blueprints para preinstalar el CLI y secretos personales para los parámetros
 de conexión. No guardar auth.json en Git ni dar por persistida una renovación
@@ -79,4 +88,5 @@ Referencias oficiales:
 - https://docs.devin.ai/onboard-devin/environment/blueprints
 - https://docs.devin.ai/onboard-devin/environment/blueprint-reference
 - https://docs.devin.ai/product-guides/secrets
+- https://docs.devin.ai/product-guides/oidc
 - https://docs.devin.ai/_llms/en/api.txt

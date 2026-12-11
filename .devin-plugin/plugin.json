@@ -1,25 +1,34 @@
 {
   "name": "codex-on-devin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Codex on Devin",
   "description": "Delegate coding tasks to Codex on your Devin machine using your ChatGPT account across sessions",
   "shortDescription": "Run Codex with reusable ChatGPT sign-in",
   "homepage": "https://github.com/nglmercer/codex-on-devin",
   "repository": "https://github.com/nglmercer/codex-on-devin",
   "setup": {
-    "notice": "Requires Node.js 22+ on the session machine and a private credential vault on a persistent host. One account login is reused across sessions; account revocation can require reconnecting. Unofficial project, not endorsed by OpenAI or Cognition.",
+    "notice": "Personal use. Automatic local onboarding requires Node.js 22+. Cloud needs an operator-prepared persistent HTTPS vault and Devin workload identity setup. Account revocation can require reconnecting. Unofficial project, not endorsed by OpenAI or Cognition.",
     "steps": [
-      "Deploy the included private vault with persistent storage and HTTPS using the README instructions.",
-      "On your trusted computer, run the included setup command once and authorize your ChatGPT account.",
-      "Keep the vault available so sessions can load and save renewed credentials. Tasks sharing this account run one at a time."
+      "Desktop: run the included automatic local onboarding; authorize your ChatGPT account only if it is not already saved.",
+      "Cloud: use the operator-prepared personal distribution and complete its official Codex device authorization once. See docs/hybrid-onboarding.md for deployment requirements.",
+      "Keep the single vault available. New sessions reuse renewed credentials, with one active task per account."
     ]
   },
-  "platforms": ["cloud", "local"],
-  "keywords": ["Developer Tools", "Codex", "ChatGPT"],
+  "platforms": [
+    "cloud",
+    "local"
+  ],
+  "keywords": [
+    "Developer Tools",
+    "Codex",
+    "ChatGPT"
+  ],
   "mcpServers": {
     "codex-on-devin": {
       "command": "bash",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/launch.sh"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/launch.sh"
+      ],
       "env": {
         "CODEX_VAULT_URL": "${CODEX_VAULT_URL}",
         "CODEX_VAULT_TOKEN": "${CODEX_VAULT_TOKEN}"

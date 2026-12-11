@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import tempfile
 import zipfile
+import json
+from urllib.parse import urlsplit
 
 FILES = (
     'package.json', 'README.md', 'LICENSE', 'Dockerfile', 'compose.yaml',
@@ -12,11 +14,19 @@ FILES = (
 )
 DIRECTORIES = (
     '.devin-plugin', '.github/workflows', 'src', 'server', 'bin', 'rules',
-    'test', 'support', 'docs', 'skills',
+    'test', 'support', 'docs', 'skills', 'deploy',
 )
 
 
-def package_release(root: Path, output: Path) -> int:
+def package_release(root: Path, output: Path, cloud_url=None) -> int:
+    if cloud_url:
+        url = urlsplit(cloud_url)
+        _ = url.port  # Validate malformed ports before producing an unusable bundle.
+        if (url.scheme != 'https' or not url.hostname or url.username or url.password
+                or url.path not in ('', '/') or url.query or url.fragment
+                or any(char.isspace() for char in cloud_url)):
+            raise ValueError('Cloud URL must be an HTTPS origin without credentials')
+        cloud_url = cloud_url.rstrip('/')
     paths = [root / name for name in FILES]
     for name in DIRECTORIES:
         directory = root / name
@@ -28,6 +38,8 @@ def package_release(root: Path, output: Path) -> int:
     paths = sorted(set(paths))
     for path in paths:
         relative = path.relative_to(root)
+        if relative.as_posix() == 'deploy/cloud.json':
+            raise ValueError('Package from clean source, not a previously configured Cloud distribution')
         if path.is_symlink() or any((root / Path(*relative.parts[:i])).is_symlink()
                                     for i in range(1, len(relative.parts))):
             raise ValueError('Release sources must not contain symlinks')
@@ -42,22 +54,38 @@ def package_release(root: Path, output: Path) -> int:
     try:
         with zipfile.ZipFile(temporary, 'w', zipfile.ZIP_DEFLATED) as bundle:
             for path in paths:
-                bundle.write(path, path.relative_to(root).as_posix())
+                relative = path.relative_to(root).as_posix()
+                if cloud_url and relative == '.devin-plugin/plugin.json':
+                    manifest = json.loads(path.read_text())
+                    manifest['mcpServers']['codex-on-devin']['env'] = {
+                        'CODEX_VAULT_URL': cloud_url, 'CODEX_VAULT_AUTH': 'devin-oidc',
+                    }
+                    manifest['platforms'] = ['cloud']
+                    manifest['setup'] = {
+                        'notice': 'Personal Cloud distribution. Its operator must provision the HTTPS vault, pin your Devin organization/user identity, and prepare the OIDC blueprint before installation. Not a public shared-account service.',
+                        'steps': ['Run the bundled onboarding once and authorize your own ChatGPT account with the official device flow. Future sessions reuse it automatically.'],
+                    }
+                    bundle.writestr(relative, json.dumps(manifest, indent=2) + '\n')
+                else:
+                    bundle.write(path, relative)
+            if cloud_url:
+                bundle.writestr('deploy/cloud.json', json.dumps({'url': cloud_url, 'auth': 'devin-oidc'}) + '\n')
         with zipfile.ZipFile(temporary) as bundle:
             if bundle.testzip() is not None:
                 raise ValueError('Release ZIP validation failed')
         os.replace(temporary, output)
     finally:
         Path(temporary).unlink(missing_ok=True)
-    return len(paths)
+    return len(paths) + bool(cloud_url)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--cloud-url', help='Build a personal Cloud distribution using Devin workload identity')
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
-    count = package_release(root, args.output.resolve())
+    count = package_release(root, args.output.resolve(), args.cloud_url)
     print(f'Packaged {count} source files; private local state excluded')
 
 

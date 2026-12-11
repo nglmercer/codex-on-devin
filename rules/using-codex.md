@@ -11,7 +11,12 @@ a job. Do not have Devin and Codex edit the same files concurrently.
 
 Credentials are maintained by the private vault. Never read, display, copy into
 chat, or commit auth.json, vault.env or worker.env. Never ask the user to paste
-ChatGPT tokens into chat. Setup happens once on their trusted computer. A busy
+ChatGPT tokens into chat. For a prepared personal Cloud distribution, if status
+is not configured, run its bundled bin/onboard.mjs and present only the official
+device authorization flow to the user. This does not perform inference. Reuse
+an already configured account without another login. Cloud identity and backend
+deployment must already be provisioned; do not ask end users to create a server
+or copy vault keys. Other installations use setup on their trusted computer. A busy
 account requires waiting for the other job. A recovery-required vault needs the
 operator to stop the old worker before recovering it. Do not recover or replace
 account credentials automatically. Account/model entitlement or quota failures

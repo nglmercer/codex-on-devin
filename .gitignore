@@ -11,3 +11,4 @@ coverage/
 *.local.json
 __pycache__/
 *.pyc
+/deploy/cloud.json

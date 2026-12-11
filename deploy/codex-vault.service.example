@@ -1,0 +1,20 @@
+# A host service for the EXISTING vault. Replace every /ABS/... path.
+# Do not run this alongside another process using the same data directory.
+[Unit]
+Description=Codex on Devin credential vault
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/ABS/PRIVATE/VAULT_DIRECTORY
+EnvironmentFile=/ABS/PRIVATE/VAULT_DIRECTORY/vault.env
+ExecStart=/ABS/PATH/TO/node /ABS/PLUGIN_CHECKOUT/server/vault.mjs
+UMask=0077
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=40
+
+[Install]
+WantedBy=default.target

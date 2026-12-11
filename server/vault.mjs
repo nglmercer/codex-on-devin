@@ -2,11 +2,16 @@
 import { resolve } from 'node:path';
 import { VaultStore } from '../src/vault-store.mjs';
 import { createVaultServer } from '../src/vault-http.mjs';
+import { identityVerifier } from '../src/devin-identity.mjs';
 
 let store;
 try {
   store = await VaultStore.open({ directory: resolve(process.env.VAULT_DATA_DIR ?? 'data'), key: process.env.VAULT_ENCRYPTION_KEY });
-  const server = createVaultServer(store, { token: process.env.VAULT_TOKEN, adminToken: process.env.VAULT_ADMIN_TOKEN });
+  const oidc = process.env.VAULT_OIDC_ENABLED === 'true';
+  if (process.env.VAULT_OIDC_ENABLED && !['true', 'false'].includes(process.env.VAULT_OIDC_ENABLED)) throw new Error('Invalid OIDC setting');
+  const verifyIdentity = oidc ? identityVerifier({ issuer: process.env.VAULT_OIDC_ISSUER,
+    audience: process.env.VAULT_OIDC_AUDIENCE, orgId: process.env.VAULT_OIDC_ORG_ID, userId: process.env.VAULT_OIDC_USER_ID }) : undefined;
+  const server = createVaultServer(store, { token: process.env.VAULT_TOKEN, adminToken: process.env.VAULT_ADMIN_TOKEN, verifyIdentity });
   const port = Number(process.env.PORT ?? 8787);
   await new Promise((done, reject) => {
     server.once('error', reject);

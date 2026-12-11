@@ -4,9 +4,11 @@ import { resolve, join, relative, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { SafeError, privateDir, atomicWrite } from './files.mjs';
-import { VaultClient, CredentialSession } from './vault-client.mjs';
+import { CredentialSession } from './vault-client.mjs';
+import { workerClient } from './connection.mjs';
+import { codexCommand } from './codex-command.mjs';
 
-export const CODEX_PACKAGE = '@openai/codex@0.177.1';
+export { CODEX_PACKAGE } from './codex-command.mjs';
 const LIMIT = 32_000;
 const ACTIVE = new Set(['running', 'stopping', 'syncing']);
 
@@ -36,8 +38,7 @@ export function buildArgs({ cwd, prompt, model, sandbox, threadId }) {
 export class JobManager {
   constructor({ env = process.env, command, home, client, heartbeatMs, killMs = 3000, spawnProcess = spawn, signalProcess = process.kill } = {}) {
     this.env = env;
-    this.command = command ?? (env.CODEX_BINARY ? { command: env.CODEX_BINARY, prefix: [] }
-      : { command: 'npx', prefix: ['-y', CODEX_PACKAGE] });
+    this.command = command ?? codexCommand(env);
     this.home = resolve(home ?? env.CODEX_PLUGIN_HOME ?? join(homedir(), '.codex-on-devin'));
     this.client = client;
     this.heartbeatMs = heartbeatMs;
@@ -51,7 +52,7 @@ export class JobManager {
   }
 
   vault() {
-    return this.client ??= new VaultClient(this.env.CODEX_VAULT_URL, this.env.CODEX_VAULT_TOKEN);
+    return this.client ??= workerClient(this.env);
   }
 
   remember(auth) {

@@ -15,15 +15,25 @@ personal scope, and authorize only session machines you trust. The vault's
 administrator and the Devin session machine can access credentials at runtime.
 Encryption at rest does not change those trust boundaries.
 
+The optional personal Cloud distribution authenticates workers using Devin
+workload identity instead of a static worker token. The server pins the issuer,
+audience, org_id and requesting_user_id, and verifies RS256/ES256 signatures
+against that configured issuer's JWKS. Other users and service sessions without
+the pinned requesting user are rejected. This is still one personal account,
+not a multi-tenant service. See docs/hybrid-onboarding.md for deployment and
+the remaining real-Cloud acceptance requirements.
+
 ## Credential lifecycle
 
 1. Generate a stable vault encryption key, a worker token and a separate admin
    token. Store them privately outside source control.
 2. Run official device login on a trusted computer using a fresh temporary
    CODEX_HOME. Explicit import of an existing cache is also supported.
-3. The admin-only import endpoint writes a validated ChatGPT auth cache into an
+3. The import endpoint writes a validated ChatGPT auth cache into an
    AES-256-GCM envelope. The data directory is `0700`, files are `0600`, and each
-   update uses fsync plus an atomic rename.
+   update uses fsync plus an atomic rename. A pinned Cloud identity may initialize
+   an empty vault exactly once. Existing-account replacement remains admin-only;
+   the empty-state check and write are serialized as one transaction.
 4. A worker acquires the exclusive account lease before writing its dedicated
    CODEX_HOME. A concurrent worker is rejected with BUSY.
 5. During the task it heartbeats, syncing the latest cache and credential
@@ -93,6 +103,18 @@ or request bodies.
 | `POST /v1/release` | Worker | Save final state and release current lease |
 | `PUT /v1/credentials` | Admin | Initial import or explicit revision-checked replacement |
 | `POST /v1/recover` | Admin | Operator-confirmed recovery after stopping old worker |
+
+When OIDC is enabled, the pinned personal identity can call the four worker
+routes and initialize an empty account via PUT /v1/credentials. It cannot use
+the revision field to replace an existing account or call /v1/recover. The
+server's existing worker/admin tokens continue to work for trusted local
+workers and operations; they are never embedded in the Cloud distribution.
+
+Automatic local onboarding creates configuration with exclusive files, rolls
+back a partial pair on a collision, and serializes concurrent setup attempts.
+Desktop stores only selected absolute paths, preserves other MCP entries, and
+can start its own selected vault after reboot. Existing account state, leases
+and stale locks are never discarded during this process.
 
 There are no public credential export routes or browser CORS endpoints.
 Credential responses use `Cache-Control: no-store`. Request bodies are bounded

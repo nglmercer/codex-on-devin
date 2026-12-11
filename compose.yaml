@@ -8,6 +8,11 @@ services:
       VAULT_ENCRYPTION_KEY: ${VAULT_ENCRYPTION_KEY:?Run npm run configure first}
       VAULT_TOKEN: ${VAULT_TOKEN:?Run npm run configure first}
       VAULT_ADMIN_TOKEN: ${VAULT_ADMIN_TOKEN:?Run npm run configure first}
+      VAULT_OIDC_ENABLED: ${VAULT_OIDC_ENABLED:-false}
+      VAULT_OIDC_ISSUER: ${VAULT_OIDC_ISSUER:-https://app.devin.ai}
+      VAULT_OIDC_AUDIENCE: ${VAULT_OIDC_AUDIENCE:-}
+      VAULT_OIDC_ORG_ID: ${VAULT_OIDC_ORG_ID:-}
+      VAULT_OIDC_USER_ID: ${VAULT_OIDC_USER_ID:-}
     volumes:
       - vault-data:/data
     ports:

@@ -15,16 +15,17 @@ export function vaultUrl(value) {
 export class VaultClient {
   constructor(url, token, { fetch: fetcher = globalThis.fetch } = {}) {
     this.url = vaultUrl(url);
-    if (!token || token.length < 32) throw new SafeError('CONFIG', 'Set CODEX_VAULT_TOKEN in the personal plugin connection');
+    if (typeof token !== 'function' && (typeof token !== 'string' || token.length < 32)) throw new SafeError('CONFIG', 'Set CODEX_VAULT_TOKEN in the personal plugin connection');
     this.token = token;
     this.fetch = fetcher;
   }
   async request(path, body, method = body ? 'POST' : 'GET') {
+    const token = typeof this.token === 'function' ? await this.token() : this.token;
     let response;
     try {
       response = await this.fetch(`${this.url}${path}`, {
         method, redirect: 'error', signal: AbortSignal.timeout(10_000),
-        headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch { throw new SafeError('VAULT_UNREACHABLE', 'Cannot reach the credential vault'); }
@@ -32,11 +33,12 @@ export class VaultClient {
     try { value = JSON.parse(await response.text()); }
     catch { throw new SafeError('VAULT_RESPONSE', 'Invalid vault response'); }
     if (!response.ok) {
-      const allowed = ['BUSY', 'NOT_CONFIGURED', 'RECOVERY_REQUIRED', 'LEASE_LOST', 'LEASE_EXPIRED', 'REVISION_CONFLICT', 'UNAUTHORIZED'];
+      const allowed = ['BUSY', 'NOT_CONFIGURED', 'ALREADY_CONFIGURED', 'RECOVERY_REQUIRED', 'LEASE_LOST', 'LEASE_EXPIRED', 'REVISION_CONFLICT', 'UNAUTHORIZED'];
       const code = allowed.includes(value.error?.code) ? value.error.code : 'VAULT_ERROR';
       const messages = {
         BUSY: 'Another session is using this account. Retry after its job finishes.',
         NOT_CONFIGURED: 'Run npm run setup on your trusted computer first.',
+        ALREADY_CONFIGURED: 'An account is already configured. Use the operator procedure to reconnect it.',
         RECOVERY_REQUIRED: 'Stop the previous worker, then recover the vault using the operator instructions.',
         UNAUTHORIZED: 'Vault credentials were rejected. Check the personal plugin connection.',
       };

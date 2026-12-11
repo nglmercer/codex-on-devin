@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+import json
 
 spec = importlib.util.spec_from_file_location('release_package', Path(__file__).resolve().parent.parent / 'bin/package.py')
 module = importlib.util.module_from_spec(spec)
@@ -52,6 +53,24 @@ class ReleasePackageTests(unittest.TestCase):
             (root / 'src/linked.txt').symlink_to(secret)
             with self.assertRaises(ValueError):
                 module.package_release(root, root / 'release.zip')
+
+    def test_cloud_distribution_has_fixed_public_origin_and_no_manual_worker_token(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.sources(root)
+            manifest = root / '.devin-plugin/plugin.json'
+            manifest.write_text(json.dumps({'mcpServers': {'codex-on-devin': {'command': 'bash', 'env': {'CODEX_VAULT_TOKEN': '${CODEX_VAULT_TOKEN}'}}}}))
+            output = root / 'cloud.zip'
+            module.package_release(root, output, 'https://vault.example.com/')
+            with zipfile.ZipFile(output) as bundle:
+                settings = json.loads(bundle.read('deploy/cloud.json'))
+                self.assertEqual(settings, {'url': 'https://vault.example.com', 'auth': 'devin-oidc'})
+                installed = json.loads(bundle.read('.devin-plugin/plugin.json'))
+                self.assertNotIn('CODEX_VAULT_TOKEN', installed['mcpServers']['codex-on-devin']['env'])
+                self.assertEqual(installed['platforms'], ['cloud'])
+            for invalid in ('http://remote.example.com', 'https://u:p@vault.example.com', 'https://vault.example.com/path'):
+                with self.assertRaises(ValueError):
+                    module.package_release(root, root / 'bad.zip', invalid)
 
 
 if __name__ == '__main__':

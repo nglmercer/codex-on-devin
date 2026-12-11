@@ -1,0 +1,24 @@
+# Merge these steps into the selected blueprint; do not replace other setup.
+# No auth.json, vault token or device login belongs in this snapshot.
+initialize:
+  - name: Node.js 24
+    uses: github.com/actions/setup-node@v4
+    with:
+      node-version: "24"
+  - name: Devin workload identity
+    uses: github.com/CognitionAI/actions/setup-devin-oidc@962affd4b68d6c7e605227a296f56c7a98989e22
+  - name: Preinstall pinned Codex CLI
+    run: |
+      npm install --global --prefix "$HOME/.local/share/codex-on-devin/cli-0.177.1" @openai/codex@0.177.1
+      "$HOME/.local/share/codex-on-devin/cli-0.177.1/bin/codex" --version
+knowledge:
+  - name: codex-on-devin
+    contents: |
+      Install the prepared personal Codex on Devin Cloud bundle. The worker
+      detects the pinned CLI and authenticates with Devin workload identity.
+      Use codex_auth_status first. If not configured, run the bundled
+      bin/onboard.mjs once and show the official device-code login to the user.
+      No inference is needed for onboarding. Reuse an existing configured vault.
+      Each session reads and saves renewed authentication in the same external
+      vault; snapshots do not persist credential updates. Never run an
+      independent Codex login outside that onboarding or recover a lease automatically.

@@ -3,7 +3,7 @@ name: codex-vault-operator
 description: Operate the private Codex on Devin credential vault during initial setup, backup, worker-token rotation, lease recovery or account reconnection. Require explicit operator confirmation before recovery and protect all credentials.
 ---
 
-Read README.md and docs/architecture.md from this plugin checkout before acting.
+Read README.md, docs/architecture.md and docs/hybrid-onboarding.md before acting.
 Identify the intended vault and affected workers; operate only the user-selected
 personal account. Inspect safe status metadata without reading private payloads.
 
@@ -13,6 +13,11 @@ personal account. Inspect safe status metadata without reading private payloads.
   the raw HTTP listener. Run the official device setup on the trusted computer
   and let the user complete authorization in their browser. Never request a
   password, token paste or an unrequested import of a personal auth cache.
+- Prefer automatic local onboarding or a preconfigured personal Cloud bundle.
+  Workload identity authenticates Cloud workers, not the ChatGPT account. Pin
+  both org_id and requesting_user_id server-side; never trust a decoded unsigned
+  JWT or give an organization access to a member's subscription. Cloud identity
+  can initialize an empty vault, not replace its account or recover its lease.
 - For backup, agree on a private destination and a pause window. Stop or quiesce
   workers and the vault before taking a consistent snapshot. Back up encrypted
   state and the existing encryption key together, retaining restricted access;

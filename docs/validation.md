@@ -1,5 +1,18 @@
 # Validation — 2026-12-11
 
+## v0.2.0 automatic onboarding and Cloud identity
+
+- `node --test --test-isolation=none`: 27 passed, 0 failed, 2 opt-in integration tests skipped.
+- `python3 test/package_test.py`: 4 passed, including a Cloud bundle with fixed public origin and no manual worker-token placeholder.
+- `npm run check`: passed.
+- Explicit opt-in integration run: 27 passed, 2 failed because this execution environment rejects `listen` with `EPERM` on 127.0.0.1. These are blocked checks, not passing integrations; the production listener and real child-process path still need a normal-host rerun for this version.
+- Added tests cover configuration preservation/rollback, concurrent setup, local auto-start decisions, private-file protections, safe diagnostics, other-MCP preservation and matching pinned-CLI discovery.
+- OIDC tests use generated RSA/P-256 test keys and an in-memory HTTP handler. They verify signatures, issuer/audience/org/user binding, expiration, JWKS failure, one-time initialization, shared local/Cloud leases, refresh reuse and denial of account replacement/recovery.
+- Source and action contract checked against CognitionAI/actions commit `962affd4b68d6c7e605227a296f56c7a98989e22`; the example blueprint pins that action. No actual Devin OIDC token was read or used.
+- The Cloud bundle is personal and requires a predeployed HTTPS vault and pinned identity. No public service, infrastructure deployment, real device login or paid inference was performed for v0.2.0.
+- Real local auto-start/onboarding, reboots, current Desktop loader behavior, Cloud claims/JWKS interoperability and two real VMs remain acceptance work. The report below applies to the previous v0.1.0 implementation.
+- CI remains pending because GitHub Actions is billing-blocked; local checks are not a CI result.
+
 ## Original restricted-environment checks
 
 - Runtime: Node.js 26.15.0, Linux.
@@ -48,6 +61,9 @@ The supplied report called the plugin v0.0. A subsequent read-only
 `devin --process-model in-process plugins info codex-on-devin` returned **0.1.0**,
 matching package.json, the plugin manifest and MCP server metadata. No source
 version change was needed.
+
+This was the historical v0.1.0 cross-check. The current implementation is v0.2.0
+and has not replaced the installed plugin or changed the running private vault.
 
 ## Still pending
 
