@@ -1,18 +1,30 @@
 ---
 name: codex-vault-operator
-description: Operate the private Codex on Devin credential vault during initial setup, backup, worker-token rotation, lease recovery or account reconnection. Require explicit operator confirmation before recovery and protect all credentials.
+description: Perform approved maintenance on the existing private Codex CLI vault. Use the read-only check skill for setup errors; never auto-recover a lease or replace credentials.
+triggers: ["user"]
 ---
 
 Read README.md, docs/architecture.md and docs/hybrid-onboarding.md before acting.
-Identify the intended vault and affected workers; operate only the user-selected
-personal account. Inspect safe status metadata without reading private payloads.
+Start with the read-only `@skills:codex-on-devin-check` result. A Cloud
+connection error is not an account-reconnection request. Native Devin
+**Sign in with ChatGPT** does not use this vault.
+
+Confirm the target vault, trusted host, affected workers, and exact
+operator-approved change. Scope any write to that vault; do not scan
+for or read credential payloads, dump environment variables, start a new
+vault in a Cloud VM, or copy an authorization cache to the VM. This skill
+does not grant approval for maintenance, backup, live inference, or recovery.
+Local Hands, if already approved, operates on the PC and does not give the
+Devin Cloud VM access to the vault.
 
 - For initial setup, reuse existing private configuration. Generate it only
   when absent. Deploy on a persistent trusted host; loopback is for local tests,
-  while Devin Cloud needs an HTTPS origin reachable from its VMs. Do not expose
-  the raw HTTP listener. Run the official device setup on the trusted computer
-  and let the user complete authorization in their browser. Never request a
-  password, token paste or an unrequested import of a personal auth cache.
+  while a prepared Devin Cloud VM needs an approved private HTTPS route to
+  that same vault. Do not publish a port or create any tunnel automatically.
+  Follow the status result's `authorization_location` for a genuinely empty
+  vault; use only the official flow and let the user authorize in their
+  browser. A saved login does not require reauthorization. Never request a
+  password, token paste or an unrequested auth-cache import.
 - Prefer automatic local onboarding or a preconfigured personal Cloud bundle.
   Workload identity authenticates Cloud workers, not the ChatGPT account. Pin
   both org_id and requesting_user_id server-side; never trust a decoded unsigned
