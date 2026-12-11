@@ -65,13 +65,21 @@ version change was needed.
 This was the historical v0.1.0 cross-check. The current implementation is v0.2.0
 and has not replaced the installed plugin or changed the running private vault.
 
+## Publication and marketplace checks
+
+- The public source repository is available at https://github.com/nglmercer/codex-on-devin.
+- The complete marketplace checkout passed `python3 scripts/validate.py --fix` and the structural validator with the new wrapper.
+- The new vendor pin was fetched successfully through the local GitHub MCP host.
+- The full `--fetch` run could not verify remote pins from the restricted execution environment. Its generic “not found” output is not evidence that published commits are missing; the new pin was independently fetched from GitHub.
+- CI results are not claimed as passing. The marketplace change is intended as a draft while live v0.2.0 and Cloud acceptance remain outstanding.
+
 ## Still pending
 
 - A persistent vault deployed over HTTPS and a real two-VM Devin Cloud acceptance test.
 - A real OAuth token renewal carried from one VM to another. Revision 1 in the supplied report does not itself demonstrate a refresh-token rotation; automated tests cover simulated rotation.
 - Desktop connection setup through the native plugin's saved credentials UI, without relying on a project MCP override.
 - CI execution on Node 22 and 24. The workflow is configured, but no CI run is claimed. GitHub Actions may remain unavailable because of the user's billing restrictions; record that as pending verification rather than treating it as a pass.
-- Source repository publication, release and marketplace submission.
+- Marketplace draft submission and acceptance; source publication is complete. A hosted vault and release deployment remain unverified.
 
 ## Release packaging follow-up
 

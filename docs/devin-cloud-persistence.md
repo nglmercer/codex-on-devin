@@ -1,32 +1,36 @@
-# Devin Cloud: qué estado se puede escribir y reutilizar
+# Devin Cloud persistence: secrets, snapshots and OIDC
 
-Comprobado el 11 de diciembre de 2026 contra la ayuda y documentación del CLI
-local 3000.17.16 y las páginas oficiales. No se ejecutaron builds, se abrieron
-VMs ni se leyeron, crearon o reemplazaron secretos reales.
+Reviewed on December 11, 2026 against installed Devin CLI 3000.17.16 documentation
+and official pages. This research did not build snapshots, launch VMs, or read,
+create or replace live secrets.
 
-## Resultado
+## Findings
 
-Devin permite escribir configuración persistente con los permisos adecuados.
-No se ha demostrado un almacén nativo que sustituya directamente al vault para
-actualizar credenciales personales de Codex, releerlas desde otra VM y mantener
-exclusión entre consumidores. El vault externo es la implementación actual,
-no una imposibilidad demostrada de cualquier diseño alternativo.
+Devin supports persistent configuration writes with appropriate permissions.
+A native backend equivalent to this vault has **not been demonstrated** for
+saving renewed personal Codex credentials, reading the latest revision from a
+second VM, and excluding concurrent consumers.
 
-| Mecanismo | Escritura documentada | Consecuencia para este plugin |
+The external vault is the current implementation. These findings do not prove
+that every possible native Devin storage adapter is impossible.
+
+| Mechanism | Documented write behavior | Implication for Codex authentication |
 | --- | --- | --- |
-| Snapshot de una VM de sesión | Los cambios de sesión no vuelven al snapshot; cada sesión recibe una copia nueva | Renovar auth.json dentro de la VM no actualiza la imagen de la siguiente sesión |
-| Blueprint y build | El CLI permite reemplazar YAML y construir otra imagen desde los blueprints | Sirve para instalar Codex; no equivale a guardar el filesystem de una sesión activa |
-| `devin cloud drs secret-create` | Crea un secreto de organización; requiere permisos y falla si el nombre ya existe | No es un upsert de la última credencial personal renovada |
-| Secretos personales | Persisten con alcance personal; la UI permite gestionar secretos | Falta confirmar una API de escritura utilizable por el worker y control de concurrencia |
-| `${PLUGIN_DATA}` | Directorio escribible persistente por identidad de plugin, conservado entre actualizaciones | La documentación local no garantiza que dos VMs Cloud distintas compartan esos mismos bytes |
+| Session snapshot | Each session starts from a fresh copy; changes do not write back | Renewing auth.json in one VM does not update the next VM's image |
+| Blueprint and build | CLI can replace blueprint YAML and build a new image | Suitable for installing tools; not a save operation for an active session's filesystem |
+| `devin cloud drs secret-create` | Creates organization secrets, requires permission, and rejects an existing name | Not an upsert of the latest personal credential cache |
+| Personal secrets | Persistent personal scope with UI management | A worker-accessible write API and concurrency contract remain unverified |
+| `${PLUGIN_DATA}` | Writable per-plugin storage that survives updates | Inspected documentation does not guarantee shared bytes across distinct Cloud VMs |
+| Session OIDC | Renewable identity token for workload access | Can authenticate workers without copied vault tokens; does not store ChatGPT credentials |
 
-La documentación pública indexada de API v3 enumera crear, listar y borrar
-secretos de organización. No se encontró un contrato publicado para reemplazo
-atómico de un secreto personal con control de revisión y un lease. La existencia
-de edición en la UI no prueba ese contrato programático. No se verificaron
-endpoints privados ni permisos de la cuenta.
+The public API v3 index lists organization-secret creation, listing and deletion.
+No published contract was found for atomic replacement of a personal secret
+with revision checks and a lease. UI editing does not establish that API contract.
+Private endpoints and account-specific permissions were not tested.
 
-## Evidencia local reproducible, sin credenciales
+## Reproduce the local documentation check
+
+These help commands require no credential values:
 
 ```bash
 devin cloud drs --help
@@ -35,58 +39,53 @@ devin cloud drs blueprint-write --help
 devin cloud drs build --help
 ```
 
-Documentos incluidos en la instalación inspeccionada:
+The inspected installation includes:
 
-- `share/devin/docs/reference/commands.mdx`, sección `devin cloud drs`:
-  secret-create, alcance organización, permiso requerido y rechazo de duplicados.
-- `share/devin/docs/extensibility/plugins/overview.mdx`, convenciones de Agent
-  Plugins: directorio PLUGIN_DATA escribible y supervivencia entre actualizaciones.
+- `share/devin/docs/reference/commands.mdx`: organization-secret scope,
+  permissions, duplicate-name rejection, blueprint writing and builds.
+- `share/devin/docs/extensibility/plugins/overview.mdx`: Agent Plugins
+  `${PLUGIN_DATA}` behavior and persistence across plugin updates.
 
-No se usó `secret-create` para comprobarlo contra una cuenta real: la ayuda y el
-contrato publicado bastan para distinguir creación de actualización.
+No `secret-create` call against a live account was needed to distinguish
+creation from updating an existing value.
 
-## Requisitos de una alternativa nativa
+## Requirements for a native storage adapter
 
-Antes de implementar un adaptador de almacenamiento de Devin, comprobar:
+Before claiming that a Devin-native backend replaces the vault, demonstrate:
 
-1. Que la sesión puede guardar un valor actualizado con alcance exclusivamente
-   personal, sin poner la suscripción a disposición de toda la organización.
-2. Que otra VM nueva puede obtener la última revisión, incluyendo después de una
-   renovación real de Codex, sin usar una copia anterior del snapshot.
-3. Que existe un mecanismo efectivo de exclusión y rechazo de escrituras
-   antiguas entre consumidores. Un valor persistido sin coordinación no basta.
-4. Que hay una recuperación definida si la VM cae después de renovar el token
-   pero antes de sincronizarlo, y que nunca se recupera un lease activo por defecto.
-5. Que el mecanismo está soportado en la cuenta y permisos del usuario, y puede
-   probarse con dos VMs reales antes de anunciar compatibilidad.
+1. A worker can update state at strictly personal scope, without sharing the
+   subscription with an organization.
+2. A new VM reads the latest revision after a real Codex token renewal, rather
+   than loading the snapshot's original copy.
+3. Consumers have effective mutual exclusion and stale-write rejection.
+4. A crash after token refresh has a defined recovery procedure, without
+   automatically reclaiming a possibly active worker's lease.
+5. The user's actual plan and permissions support the contract, verified on two VMs.
 
-Crear secretos nuevos con nombres versionados podría guardar valores, pero no
-resuelve por sí solo la selección de revisión, el alcance personal o los leases.
-Recrear secretos mediante borrado/creación tampoco aporta atomicidad. No se
-recomienda convertir esas posibilidades en un backend anunciado sin verificarlas.
+Versioned secret names could preserve values, but do not establish which revision
+is authoritative or provide a lease. Delete-and-create replacement is not
+atomic. A directory's description as persistent does not establish cross-VM
+sharing or concurrency guarantees.
 
-## Decisión de implementación
+## Implementation decision
 
-Actualización v0.2.0: se implementó una vía adicional usando la identidad de
-sesión OIDC documentada por Devin y su CLI oficial devin-oidc. Permite autenticar
-VMs sin copiar un token del vault. El backend fija organización y usuario, y
-sigue guardando credenciales renovadas y leases en el vault persistente; OIDC
-no convierte snapshots o secretos de Devin en almacenamiento mutable del login.
-La nueva vía tiene pruebas con identidades simuladas, no aceptación en Cloud.
-El despliegue previo y el primer login oficial se explican en
-[hybrid-onboarding.md](hybrid-onboarding.md).
+Keep one writable vault for account state and leases. Blueprints preinstall
+Codex and the identity helper. A prepared personal Cloud distribution uses
+Devin OIDC to authenticate workers, eliminating manual worker-token entry in
+that distribution. Static personal connections remain an alternative for
+installations without OIDC.
 
-Mantener el vault actual para Cloud hasta verificar un contrato nativo equivalente.
-Usar blueprints para preinstalar el CLI y secretos personales para los parámetros
-de conexión. No guardar auth.json en Git ni dar por persistida una renovación
-solo porque una VM o un directorio se describa como persistente.
+The OIDC path is implemented with simulated-identity coverage; real Cloud
+acceptance is still pending. See [Cloud onboarding](hybrid-onboarding.md).
+Do not store auth.json in source control, assume refresh writes survive because
+of a snapshot, or treat workload identity as ChatGPT authorization.
 
-Referencias oficiales:
+## Official references
 
-- https://docs.devin.ai/cli/reference/commands
-- https://docs.devin.ai/cli/extensibility/plugins/overview
-- https://docs.devin.ai/onboard-devin/environment/blueprints
-- https://docs.devin.ai/onboard-devin/environment/blueprint-reference
-- https://docs.devin.ai/product-guides/secrets
-- https://docs.devin.ai/product-guides/oidc
-- https://docs.devin.ai/_llms/en/api.txt
+- [CLI commands](https://docs.devin.ai/cli/reference/commands)
+- [Plugin formats and storage conventions](https://docs.devin.ai/cli/extensibility/plugins/overview)
+- [Blueprint lifecycle](https://docs.devin.ai/onboard-devin/environment/blueprints)
+- [Blueprint reference](https://docs.devin.ai/onboard-devin/environment/blueprint-reference)
+- [Secrets](https://docs.devin.ai/product-guides/secrets)
+- [Workload identity](https://docs.devin.ai/product-guides/oidc)
+- [Public API index](https://docs.devin.ai/_llms/en/api.txt)

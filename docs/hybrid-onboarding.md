@@ -1,140 +1,152 @@
-# Instalación automática y un solo login
+# Automatic onboarding and Devin Cloud
 
-## Experiencia del usuario
+The intended user experience is **install the plugin, authorize Codex once,
+and reuse the login**. The installation handles storage and worker connections.
+Users should not create infrastructure or copy secrets for each session.
 
-El objetivo es instalar el plugin y autorizar Codex en el navegador una vez.
-Las VMs recuperan y actualizan la misma autorización; no crean un login propio
-por snapshot. El almacenamiento, la red y la identidad son responsabilidad de
-la instalación. El usuario no debe copiar claves del vault a cada sesión.
+This guide explains the implemented paths and the operator preparation needed
+for Cloud. No production vault service is hosted by this project.
 
-Hay dos rutas implementadas:
+## Choose the installation path
 
-| Ruta | Inicio | Autenticación del worker | Persistencia |
+| Path | First use | Worker authentication | Persistent account state |
 | --- | --- | --- | --- |
-| Local/Desktop | `npm run onboard -- --local` prepara todo; el usuario autoriza el dispositivo si falta la cuenta | Archivo privado seleccionado automáticamente por la configuración MCP | Un vault en el mismo PC |
-| Cloud preparado por el operador | Devin ejecuta `bin/onboard.mjs` del bundle y muestra el login oficial si falta la cuenta | Identidad OIDC de la sesión; no se copia CODEX_VAULT_TOKEN | El mismo vault persistente HTTPS |
+| Local/Desktop | Automatic onboarding, then official device login if needed | Private local worker configuration | Vault on that PC |
+| Prepared Cloud bundle | Devin runs bundled onboarding and presents device login if needed | Session OIDC identity, without a manual vault token | The same persistent HTTPS vault |
 
-La ruta Cloud está implementada y probada con firmas/identidades simuladas,
-pero necesita despliegue y validación real. No hay un servicio alojado por este
-proyecto ni una URL de producción predeterminada. Instalar el ZIP estándar no
-crea infraestructura remota por sí solo. La configuración de operador que sigue
-no es parte del flujo cotidiano del usuario.
+Both paths use one authoritative vault for the account. Deploying a second copy
+of its credentials is not failover and can create token-renewal races.
 
-## Desktop: creación y arranque automáticos
+## Local installation
 
-Desde el checkout instalado:
+Follow the [README quick start](../README.md#start-locally). Onboarding:
 
-```bash
-npm run onboard -- --local --project /ruta/al/proyecto
+1. Creates private configuration only when absent.
+2. Starts the selected local vault if it is unreachable.
+3. Checks its state and performs device login only for an unconfigured account.
+4. Saves the project MCP entry without replacing unrelated servers or permissions.
+
+The default vault location is `~/.local/share/codex-on-devin/vault`. Use `--dir`
+to select an existing installation. Keep that directory and the plugin checkout
+at their saved paths; private configuration is excluded from release packages.
+
+Open a new Devin session after onboarding. The worker remembers its selected
+local vault and can restart it after a reboot. It verifies that the worker and
+vault belong to the same connection. Another vault answering on the port, an
+expired account lease, or a stale writer lock does not trigger automatic recovery.
+Startup diagnostics are written to the private `vault.log` in the vault directory.
+
+`onboard --local --replace` changes only a conflicting MCP entry. Account
+replacement is a separate, deliberate [operator procedure](operator-setup.md#reconnect-an-account).
+
+## Prepare Cloud once: operator responsibilities
+
+Devin documents short-lived, renewable session identity tokens and an official
+`devin-oidc` CLI. This identity authenticates a VM to the vault. Codex still owns
+ChatGPT authorization and token renewal; the vault still stores those updates.
+
+### 1. Make the existing vault reachable
+
+Deploy a single vault with persistent storage and HTTPS using the
+[operator guide](operator-setup.md). Keep its existing key, volume and account.
+Do not create an empty replacement to add Cloud support.
+
+A PC with a stable HTTPS tunnel can host it, but must remain on. An always-on
+server allows Cloud jobs to run while the PC is off. The project does not
+provision a domain, tunnel or hosting account automatically.
+
+### 2. Bind the vault to one personal Devin identity
+
+Add these settings to the **vault server's private environment**:
+
+```dotenv
+VAULT_OIDC_ENABLED=true
+VAULT_OIDC_ISSUER=https://app.devin.ai
+VAULT_OIDC_AUDIENCE=https://vault.example.com
+VAULT_OIDC_ORG_ID=authorized-organization-id
+VAULT_OIDC_USER_ID=authorized-requesting-user-id
 ```
 
-El comando crea el par de archivos privados si falta, arranca el vault local,
-consulta el estado, ejecuta el login oficial solo cuando no hay una cuenta y
-guarda la entrada MCP del proyecto. Su directorio predeterminado es
-`~/.local/share/codex-on-devin/vault`. No hace inferencias de OpenAI.
+Replace the URL and IDs before deployment. Obtain IDs from an authenticated
+Devin source; decoding an unsigned JWT is not identity verification. Pin both
+organization and requesting user, without email matching or organization-wide
+access to a personal subscription. Enterprise deployments use their actual
+HTTPS issuer origin.
 
-Para una instalación existente, el agente debe elegir su directorio en lugar de
-crear otra autoridad. Por ejemplo, esta instalación de pruebas usó:
+For Compose, store these entries privately alongside the original vault entries
+in `vault.env` and recreate the same service after a controlled stop. For a host
+service, add them to its selected private environment file. Do not print or
+regenerate the existing encryption key or tokens while editing configuration.
+
+### 3. Prepare the snapshot's tools
+
+Merge [deploy/devin-blueprint.yaml](../deploy/devin-blueprint.yaml) into the
+selected blueprint, preserving existing setup. It installs Node 24, Cognition's
+OIDC helper and the pinned Codex CLI in a dedicated location.
+
+The worker detects the matching Codex preinstall automatically. Do not put
+auth.json, a vault token, device login or account credentials into the snapshot.
+Blueprint changes require a new build; session filesystem changes do not update
+future snapshots.
+
+### 4. Build and install the personal Cloud distribution
+
+From a clean source checkout:
 
 ```bash
-npm run onboard -- --local --dir .local/desktop-test --project /ruta/al/proyecto --replace
+python3 bin/package.py --cloud-url https://vault.example.com --output /path/to/codex-on-devin-cloud.zip
 ```
 
-Aquí `--replace` actualiza únicamente la entrada MCP existente; nunca reemplaza
-la cuenta de ChatGPT. Se conservan los demás servidores y sus permisos. Abrir
-una sesión nueva carga los cambios. Mantener el checkout y los archivos privados
-en las rutas guardadas; no se copian al ZIP de publicación.
+The ZIP contains a fixed public origin and `devin-oidc` authentication settings.
+It contains no worker token, admin token, encryption key or personal identity ID.
+The source checkout is unchanged. The standard and prepared distributions use
+the same plugin identity: choose one per installation rather than duplicate MCPs.
 
-El worker local recuerda dónde está su vault y lo vuelve a arrancar si está
-apagado, incluso después de reiniciar el PC. Comprueba que worker y vault usan
-la misma conexión. Si responde otro vault, hay un lease ocupado, o un cierre
-abrupto dejó un writer.lock, no crea una autoridad alternativa ni elimina locks.
-El log privado de arranque es `vault.log` dentro del directorio del vault.
+Install the prepared ZIP at **personal scope** using Customize → Plugins.
+Start a new VM. Devin checks `codex_auth_status`; if the account is unconfigured,
+it runs the bundled `bin/onboard.mjs` and presents the official device-code flow.
+The user authorizes their own account. A configured vault skips login.
 
-## Cloud: preparación única del operador
+## What the Cloud identity can do
 
-Devin documenta identidades de sesión OIDC renovables y la herramienta
-`devin-oidc token --audience ...`. Esto autentica al worker ante nuestro servicio;
-no sustituye el login de ChatGPT ni almacena sus tokens renovados.
+The vault verifies RS256/ES256 signatures using the configured issuer's JWKS,
+plus issuer, audience, expiry, organization, requesting user and session claims.
+It never downloads keys from URLs supplied by a JWT. The worker requests a new
+identity for each vault call. Identity failure stops the operation; it does not
+fall back to an independent login or another authentication mode.
 
-1. Desplegar **un** vault con volumen persistente y HTTPS. Puede seguir en un
-   PC con un túnel estable, pero ese PC debe estar encendido. Un servicio siempre
-   disponible permite que el PC esté apagado. No crear un segundo vault vacío
-   ni reiniciar un login existente para añadir Cloud.
-2. Configurar en el entorno **del servidor**, junto con sus claves privadas:
+The pinned identity can initialize an empty account once, acquire its lease,
+save renewed credentials and release the lease. It cannot replace an existing
+account or recover a lease. Empty-state validation and initialization run in
+one serialized transaction; supplying an expected revision cannot bypass them.
 
-   ```dotenv
-   VAULT_OIDC_ENABLED=true
-   VAULT_OIDC_ISSUER=https://app.devin.ai
-   VAULT_OIDC_AUDIENCE=https://vault.dominio-real.com
-   VAULT_OIDC_ORG_ID=id-de-la-organizacion-autorizada
-   VAULT_OIDC_USER_ID=id-del-usuario-que-inicia-las-sesiones
-   ```
+This is a personal, single-account backend. Another user needs a separate vault
+and trust configuration. Missing requesting-user identity, including service
+sessions without the configured user claim, is rejected.
 
-   No usar emails, comodines ni una organización completa como autorización
-   para una suscripción personal. El operador obtiene los IDs de una fuente
-   autenticada de Devin; no confía en un JWT sin verificar. Con un dominio
-   empresarial usar su issuer HTTPS real. Reiniciar el mismo vault de forma
-   controlada tras guardar cambios; conservar su clave, volumen y cuenta.
-3. Incorporar `deploy/devin-blueprint.yaml` al blueprint elegido. Preinstala
-   Node 24, el CLI oficial de identidad de Cognition y Codex 0.177.1 en un
-   directorio dedicado. No incluye secretos ni login en el snapshot.
-4. Crear una distribución para **esa** instalación personal:
+## Acceptance required before claiming Cloud readiness
 
-   ```bash
-   python3 bin/package.py --cloud-url https://vault.dominio-real.com --output /ruta/codex-on-devin-cloud.zip
-   ```
+The OIDC path has automated tests with generated signing keys and simulated
+credentials. It has not been accepted with actual Devin Cloud tokens or VMs.
+Verify all of the following against the deployed installation:
 
-   El empaquetador fija el origen público y el modo OIDC en el ZIP; no modifica
-   el checkout ni añade tokens, IDs personales o claves. Instalarlo con alcance
-   personal. El mismo nombre de plugin sustituye a su distribución estándar:
-   se elige una distribución por instalación, no dos servidores simultáneos.
-5. En una VM nueva el agente comprueba `codex_auth_status`. Si falta la cuenta,
-   ejecuta el `bin/onboard.mjs` incluido y presenta al usuario el flujo oficial
-   de dispositivo. Si la cuenta ya existe, onboarding termina sin otro login.
+- HTTPS reachability, actual JWKS/claims and the requesting user's Devin plan.
+- Rejection of another user, another organization and missing user identity.
+- First-VM login, a completed task and a real saved token renewal.
+- Second-VM reuse without login, including BUSY while the first owns a job.
+- Desktop using that same authority, without cloning its credential state.
+- Explicit operator recovery after stopping a failed worker.
 
-El vault verifica firma RS256/ES256 contra el JWKS del issuer configurado,
-audience, expiración, organización y requesting_user_id. No usa URLs del JWT
-para descargar claves. Si la identidad no está disponible, falla y no vuelve
-al login independiente. Se solicita una identidad nueva en cada llamada.
+Live tasks consume subscription allowance and require the smoke procedure's
+approval. CI remains pending while Actions is billing-blocked. See the
+[validation report](validation.md) for evidence and remaining checks.
 
-La identidad autorizada puede inicializar una cuenta vacía, adquirir un lease,
-sincronizar y liberar. No puede reemplazar una cuenta existente ni recuperar un
-lease. La creación inicial es atómica; un expected_revision no permite evadirla.
-No es un backend multiusuario: otra persona necesita su vault y su configuración.
+## Sources
 
-## Operación y migración
+Checked on December 11, 2026:
 
-La vía manual `npm run connect -- --from /privado/worker.env --url https://vault.dominio-real.com --output /privado/cloud.env`
-queda disponible para instalaciones sin OIDC. Reutiliza el token existente,
-excluye las claves de administrador/cifrado y no modifica el vault ni su cuenta.
-Es una herramienta del operador, no un requisito del flujo Cloud OIDC.
-
-`npm run doctor -- --env /privado/worker.env` consulta solo estado autenticado.
-En el bundle Cloud basta `npm run doctor`: obtiene la identidad de Devin. No
-descarga auth.json, adquiere leases ni consume inferencia. Sale con código 0 si
-está listo, 2 si no está listo y 1 si falla la configuración o el transporte.
-
-Para mover el vault, pausar workers, detener el anterior, copiar el estado
-cifrado y la misma clave por un canal privado, arrancar únicamente el destino
-y mantener o actualizar el endpoint de la distribución. No es un failover
-automático. Un snapshot de credenciales antiguo no resuelve una renovación que
-solo alcanzó al worker perdido. Conservar su caché de recuperación cuando exista.
-
-## Verificación antes de anunciar «solo login» en Cloud
-
-- Despliegue HTTPS, OIDC real y claims del usuario correcto en el plan de Devin.
-- Rechazo de otra identidad y de sesiones sin requesting_user_id.
-- Una primera VM que autoriza, trabaja y guarda una renovación real.
-- Una segunda VM nueva que trabaja sin otro login y recibe BUSY si la primera
-  aún tiene un job. Desktop debe usar el mismo vault, no un clon de sus tokens.
-- La cuenta preexistente no se reemplaza; la recuperación sigue siendo explícita.
-- CI de Node 22/24 pendiente si Actions continúa bloqueado por billing.
-
-Referencias oficiales consultadas el 11 de diciembre de 2026:
-
-- https://docs.devin.ai/product-guides/oidc
-- https://github.com/CognitionAI/actions/tree/962affd4b68d6c7e605227a296f56c7a98989e22/setup-devin-oidc
-- https://docs.devin.ai/product-guides/plugin-mcp-setups
-- https://docs.devin.ai/onboard-devin/environment/blueprint-reference
-- https://learn.chatgpt.com/docs/auth
+- [Devin OIDC](https://docs.devin.ai/product-guides/oidc)
+- [Pinned Cognition OIDC action](https://github.com/CognitionAI/actions/tree/962affd4b68d6c7e605227a296f56c7a98989e22/setup-devin-oidc)
+- [Plugin MCP setup](https://docs.devin.ai/product-guides/plugin-mcp-setups)
+- [Blueprint reference](https://docs.devin.ai/onboard-devin/environment/blueprint-reference)
+- [Codex authentication](https://learn.chatgpt.com/docs/auth)
