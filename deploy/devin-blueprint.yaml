@@ -9,6 +9,7 @@ initialize:
     uses: github.com/CognitionAI/actions/setup-devin-oidc@962affd4b68d6c7e605227a296f56c7a98989e22
   - name: Preinstall pinned Codex CLI
     run: |
+      printf "%s\n" "CODEX_DEVIN_EXECUTION=cloud" >> "$ENVRC"
       npm install --global --prefix "$HOME/.local/share/codex-on-devin/cli-0.177.1" @openai/codex@0.177.1
       "$HOME/.local/share/codex-on-devin/cli-0.177.1/bin/codex" --version
 knowledge:

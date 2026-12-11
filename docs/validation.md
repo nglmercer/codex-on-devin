@@ -1,5 +1,18 @@
 # Validation — 2026-12-11
 
+## v0.3.0 guided verification
+
+- `npm run check`, four packaging tests, and 40 Node tests passed on CachyOS
+  using Node.js 26.15.0. The tests include the launched stdio MCP, terminal
+  verification, proxy failures, and actual Cloud packaging.
+- The packaged Cloud simulation uses two isolated local Linux worker processes
+  and a disposable loopback HTTPS vault with synthetic OIDC identity and
+  credential state. It checks rejection, cancellation, exclusive access and
+  reuse after a **simulated** refresh; no model or account was used.
+- The safe status check does not prove live model access, account refresh, or
+  Cloud install or plan compatibility. See the [Cloud acceptance checklist](cloud-acceptance.md)
+  for the two real staging VMs. Keep CI and actual Cloud acceptance pending.
+
 ## v0.2.0 automatic onboarding and Cloud identity
 
 - `node --test --test-isolation=none`: 27 passed, 0 failed, 2 opt-in integration tests skipped.

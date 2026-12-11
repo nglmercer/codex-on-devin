@@ -7,7 +7,7 @@ const model = string('Optional model available to your Codex account; omitted us
 export const TOOLS = [
   { name: 'codex_auth_status', description: 'Call first. Returns next_action for the existing vault and request_device_login only when the vault is reachable and empty. A connection error is not a request to sign in. Does not read credentials or verify model access.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true } },
-  { name: 'codex_start', description: 'Run a coding task using the user’s ChatGPT subscription in the current Devin machine. Returns a job ID for polling. One active job per account.',
+  { name: 'codex_start', description: 'Run the actual Codex CLI on the MCP host, not native Devin GPT. Use only a trusted private runner and workload. Starts a task using your Codex allowance and returns a job ID. One active task per account.',
     inputSchema: { type: 'object', properties: {
       prompt: string('Task instructions', 100_000), cwd: string('Absolute existing project directory', 4096), model,
       sandbox: { type: 'string', enum: ['read-only', 'workspace-write'], description: 'Defaults to workspace-write; approval prompts are disabled' },

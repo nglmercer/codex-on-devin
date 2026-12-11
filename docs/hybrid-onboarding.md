@@ -87,7 +87,9 @@ OIDC helper and the pinned Codex CLI in a dedicated location.
 The worker detects the matching Codex preinstall automatically. Do not put
 auth.json, a vault token, device login or account credentials into the snapshot.
 Blueprint changes require a new build; session filesystem changes do not update
-future snapshots.
+future snapshots. The blueprint marks the installation as Cloud to block
+accidental VM-local onboarding. Its guidance does not establish a VPN or
+start a network route; verify the approved route from each fresh VM.
 
 ### 4. Build and install the personal Cloud distribution
 
@@ -97,7 +99,7 @@ From a clean source checkout:
 python3 bin/package.py --cloud-url https://vault.example.com --output /path/to/codex-on-devin-cloud.zip
 ```
 
-The ZIP contains a fixed public origin and `devin-oidc` authentication settings.
+The ZIP contains the configured HTTPS origin and `devin-oidc` authentication settings.
 It contains no worker token, admin token, encryption key or personal identity ID.
 The source checkout is unchanged. The standard and prepared distributions use
 the same plugin identity: choose one per installation rather than duplicate MCPs.
@@ -111,7 +113,8 @@ the trusted vault host.
 Connection errors carry their own next action and never request a new login.
 The MCP does not need a custom user prompt to explain these cases.
 When the plugin is not yet installed, the same read-only check can be run from
-the extracted prepared bundle with `npm run --silent onboard -- --check`.
+the extracted prepared bundle with `npm run --silent verify`. On the trusted PC,
+use `npm run --silent verify -- --local` instead.
 It returns a JSON result and never starts the vault, signs in, or runs a model.
 
 | Result | Next step |
@@ -162,6 +165,9 @@ Verify all of the following against the deployed installation:
 Live tasks consume subscription allowance and require the smoke procedure's
 approval. CI remains pending while Actions is billing-blocked. See the
 [validation report](validation.md) for evidence and remaining checks.
+
+See [Cloud acceptance](cloud-acceptance.md) for the dummy-account gate before
+using any real account.
 
 ## Sources
 

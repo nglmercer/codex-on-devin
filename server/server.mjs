@@ -1,10 +1,12 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import { JobManager } from '../src/jobs.mjs';
 import { TOOLS, callTool } from '../src/protocol.mjs';
 import { SafeError } from '../src/files.mjs';
 import { ONBOARDING_INSTRUCTIONS, onboardingFailure } from '../src/onboarding-status.mjs';
 
 const manager = new JobManager();
+const metadata = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const versions = ['2025-06-18', '2025-03-26', '2024-11-05'];
 let initialized = false;
 let negotiatedVersion;
@@ -24,7 +26,7 @@ async function dispatch(message) {
     negotiatedVersion = versions.includes(message.params?.protocolVersion) ? message.params.protocolVersion : versions[0];
     send({ jsonrpc: '2.0', id: message.id, result: {
       protocolVersion: negotiatedVersion,
-      capabilities: { tools: {} }, serverInfo: { name: 'codex-on-devin', version: '0.2.0' },
+      capabilities: { tools: {} }, serverInfo: { name: metadata.name, version: metadata.version },
       instructions: ONBOARDING_INSTRUCTIONS,
     } });
     return;

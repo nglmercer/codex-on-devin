@@ -1,17 +1,17 @@
 {
   "name": "codex-on-devin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Codex on Devin",
-  "description": "Delegate coding tasks to Codex on your Devin machine using your ChatGPT account across sessions",
-  "shortDescription": "Run Codex with reusable ChatGPT sign-in",
+  "description": "Delegate to the actual Codex CLI on a trusted session machine. Separate from Devin’s native ChatGPT connection.",
+  "shortDescription": "Delegate to the Codex CLI on a trusted runner",
   "homepage": "https://github.com/nglmercer/codex-on-devin",
   "repository": "https://github.com/nglmercer/codex-on-devin",
   "setup": {
-    "notice": "Personal use. Automatic local onboarding requires Node.js 22+. Cloud needs an operator-prepared persistent HTTPS vault and Devin workload identity setup. Account revocation can require reconnecting. Unofficial project, not endorsed by OpenAI or Cognition.",
+    "notice": "Only for actual Codex CLI delegation. For GPT within Devin, prefer the native ChatGPT connection if eligible. Use personal scope and trusted private runners only. Cloud requires operator-provisioned private HTTPS and OIDC. An authorized worker handles usable account credentials. No public CI or shared/untrusted VMs.",
     "steps": [
-      "Desktop: run the included automatic local onboarding; authorize your ChatGPT account only if it is not already saved.",
-      "Cloud: a source install does not set up the vault. Use the operator-prepared personal OIDC bundle to avoid a manual token. Check codex_auth_status before any Codex login. See docs/hybrid-onboarding.md.",
-      "Keep the single vault available. New sessions reuse renewed credentials, with one active task per account."
+      "Start with the codex-on-devin-check skill or call codex_auth_status in your target session. No login or model call is performed by the check.",
+      "Desktop: automatic local onboarding on the trusted PC. Use official authorization only if the existing vault is empty.",
+      "Cloud: use the prepared personal OIDC bundle and private route to the existing vault; a source install does not provision them. Check from a new Linux VM."
     ]
   },
   "platforms": [

@@ -15,7 +15,10 @@ async function scan(directory) {
 }
 await scan(root);
 const manifest = JSON.parse(await readFile(join(root, '.devin-plugin/plugin.json'), 'utf8'));
-if (manifest.name !== 'codex-on-devin' || !manifest.mcpServers?.['codex-on-devin']) throw new Error('Invalid plugin manifest');
+const metadata = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+if (manifest.name !== metadata.name || manifest.version !== metadata.version || !manifest.mcpServers?.[metadata.name]) {
+  throw new Error('Plugin manifest differs from package metadata');
+}
 const shell = spawnSync('bash', ['-n', join(root, 'server/launch.sh')], { stdio: 'inherit' });
 if (shell.status !== 0) process.exitCode = 1;
 if (!process.exitCode) process.stdout.write('JavaScript, launcher and manifest checks passed.\n');

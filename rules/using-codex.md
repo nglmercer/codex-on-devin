@@ -2,6 +2,14 @@
 trigger: always_on
 ---
 
+Use this plugin only when the user wants a separate Codex CLI process. For GPT
+inside Devin itself, recommend Devin’s native ChatGPT-plan connection instead,
+if eligible. That connection does not provision this MCP. This MCP executes on
+its session machine; an approved Local Hands command executes on the PC instead.
+Use this CLI mode only for trusted private runners and workloads. An authorized
+worker handles usable account credentials; OIDC does not isolate those credentials
+from that machine. Never use this flow in public CI or shared/untrusted VMs.
+
 Use codex_auth_status before the first delegation to check saved authentication.
 Delegate a concrete task using codex_start with the absolute project cwd. Poll
 codex_get with the returned job_id; tool calls wait at most 45 seconds. Inspect

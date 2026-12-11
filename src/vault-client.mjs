@@ -29,18 +29,30 @@ export class VaultClient {
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch { throw new SafeError('VAULT_UNREACHABLE', 'Cannot reach the credential vault'); }
+    // The proxy may return HTML. Interpret authentication/service status
+    // before parsing the body, and never echo any upstream content.
+    if (response.status === 401 || response.status === 403) {
+      await response.body?.cancel().catch(() => {});
+      throw new SafeError('UNAUTHORIZED', 'The vault or its HTTPS proxy rejected this worker’s access.');
+    }
+    if (response.status >= 500) {
+      await response.body?.cancel().catch(() => {});
+      throw new SafeError('VAULT_ERROR', 'The vault or its HTTPS proxy could not serve the request.');
+    }
     let value;
     try { value = JSON.parse(await response.text()); }
     catch { throw new SafeError('VAULT_RESPONSE', 'Invalid vault response'); }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new SafeError('VAULT_RESPONSE', 'Invalid vault response');
+    }
     if (!response.ok) {
-      const allowed = ['BUSY', 'NOT_CONFIGURED', 'ALREADY_CONFIGURED', 'RECOVERY_REQUIRED', 'LEASE_LOST', 'LEASE_EXPIRED', 'REVISION_CONFLICT', 'UNAUTHORIZED'];
+      const allowed = ['BUSY', 'NOT_CONFIGURED', 'ALREADY_CONFIGURED', 'RECOVERY_REQUIRED', 'LEASE_LOST', 'LEASE_EXPIRED', 'REVISION_CONFLICT'];
       const code = allowed.includes(value.error?.code) ? value.error.code : 'VAULT_ERROR';
       const messages = {
         BUSY: 'Another session is using this account. Retry after its job finishes.',
         NOT_CONFIGURED: 'Run npm run setup on your trusted computer first.',
         ALREADY_CONFIGURED: 'An account is already configured. Use the operator procedure to reconnect it.',
         RECOVERY_REQUIRED: 'Stop the previous worker, then recover the vault using the operator instructions.',
-        UNAUTHORIZED: 'Vault credentials were rejected. Check the personal plugin connection.',
       };
       throw new SafeError(code, messages[code] ?? 'Credential synchronization failed; this job must stop');
     }

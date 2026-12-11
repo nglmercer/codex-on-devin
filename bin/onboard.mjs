@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { argumentsFor, operatorCommand } from '../src/cli.mjs';
 import { localOnboarding } from '../src/local-onboarding.mjs';
 import { configureDesktop, connectionStatus } from '../src/operator.mjs';
-import { preparedCloudEnvironment } from '../src/deployment.mjs';
+import { declaredCloudSession, preparedCloudEnvironment } from '../src/deployment.mjs';
 import { SafeError } from '../src/files.mjs';
 import { onboardingFailure } from '../src/onboarding-status.mjs';
 
@@ -34,8 +34,8 @@ await operatorCommand(async () => {
     await import('./setup.mjs');
     return;
   }
-  if (preparedCloudEnvironment()) {
-    throw new SafeError('CONFIG', 'A prepared Cloud bundle cannot create a local vault. Reuse the configured HTTPS vault.');
+  if (preparedCloudEnvironment() || declaredCloudSession()) {
+    throw new SafeError('CONFIG', 'This Cloud installation cannot create a local vault. Reuse the configured HTTPS vault.');
   }
   // The outer CLI owns these arguments; setup must not reinterpret --replace
   // (which here concerns only the MCP entry) as replacing a ChatGPT account.

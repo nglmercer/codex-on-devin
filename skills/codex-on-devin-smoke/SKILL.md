@@ -6,7 +6,7 @@ triggers: ["user"]
 
 # Verify Codex CLI execution
 
-Use `@skills:codex-on-devin-check` for routine checks. This skill verifies
+Use `/codex-on-devin:codex-on-devin-check` for routine checks. This skill verifies
 the **Codex CLI** integration, not Devin's native GPT models. Read
 `docs/validation.md` and identify the intended runner and plugin revision.
 
@@ -17,7 +17,7 @@ the **Codex CLI** integration, not Devin's native GPT models. Read
    integration tests use fake credentials and a fake Codex CLI. Don't change
    the installed plugin, connect a real credential, enable billed CI, or
    count unavailable or skipped checks as passes.
-2. In the target session run `@skills:codex-on-devin-check`. Record whether
+2. In the target session run `/codex-on-devin:codex-on-devin-check`. Record whether
    Devin's MCP loaded, which machine it ran on, and its exact safe status.
    Stop if unavailable, unconfigured, or marked for recovery. Wait if busy.
    Never create a substitute vault, change billing, or manually import auth.
@@ -33,12 +33,14 @@ worker and don't run against a public/open-source repository with persisted
 personal credentials. See the official
 [trusted-runner guidance](https://learn.chatgpt.com/docs/auth/ci-cd-auth).
 
-1. Default to **one** read-only turn in an empty disposable project directory
-   on the approved runner. Call `codex_start` with its absolute path,
-   `sandbox: "read-only"`, and the prompt “Reply exactly CODEX_DEVIN_SMOKE_OK
-   without modifying files.” Use the account's default model; do not switch
-   providers. Poll `codex_get` to a terminal result. Require `succeeded`, the
-   expected output, and a free lease afterward.
+1. Default to **one** read-only turn in a disposable private project directory
+   on the approved runner. As the harness, create `marker.txt` there with a
+   fresh random, nonsecret marker. Call `codex_start` with the directory's
+   absolute path, `sandbox: "read-only"`, and the prompt “Read marker.txt and
+   reply with its exact contents. Don't modify any files.” Do not include the
+   marker value in the prompt. Use the default model; don't switch providers.
+   Poll `codex_get` to a terminal result. Require `succeeded`, the expected
+   marker read from the disposable workspace, and a free lease afterward.
 2. If explicitly included in the approved budget, use one extra turn to
    `codex_resume` the test job with “Reply exactly CODEX_DEVIN_RESUME_OK.”
    Verify it preserves the thread, working directory and sandbox. Never use

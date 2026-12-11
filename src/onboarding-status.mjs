@@ -1,6 +1,9 @@
 import { SafeError } from './files.mjs';
 
 export const ONBOARDING_INSTRUCTIONS = [
+  'This plugin runs the actual Codex CLI on the MCP host; it is not Devin’s native ChatGPT-plan connection.',
+  'For GPT inside Devin without a separate CLI, use Devin’s native connection if your plan supports it.',
+  'The authorized worker receives usable account credentials. Use only trusted private runners and trusted workloads; not public CI or shared or untrusted VMs.',
   'Call codex_auth_status before the first Codex task and follow next_action.',
   'Ask for official device authorization only when request_device_login is true.',
   'When authorization is needed, follow authorization_location. In a prepared personal Cloud session use the bundled bin/onboard.mjs.',
@@ -27,11 +30,11 @@ const FAILURE_GUIDANCE = {
   IDENTITY_UNAVAILABLE: ['prepare_devin_oidc',
     'Check the Cloud blueprint and its Devin OIDC helper. This is the VM’s identity, not the user’s Codex login.'],
   UNAUTHORIZED: ['verify_vault_access',
-    'For OIDC, verify issuer, audience, organization, and requesting user. For a personal token connection, check its private configuration. Do not request a Codex login.'],
+    'Check the HTTPS proxy access policy first if present. For OIDC, verify issuer, audience, organization, and requesting user. For a personal token connection, check its private configuration. Do not request a Codex login.'],
   VAULT_RESPONSE: ['verify_vault_endpoint',
     'Check that the origin points to the existing vault and that the HTTPS proxy returns the vault status response.'],
   VAULT_ERROR: ['check_vault_service',
-    'The vault returned an error. Ask the operator to inspect sanitized service diagnostics.'],
+    'Check the vault or HTTPS proxy health. Ask the operator to inspect sanitized service diagnostics; do not sign in again.'],
   BUSY: ['wait', STATUS_GUIDANCE.wait],
   RECOVERY_REQUIRED: ['operator_recovery', STATUS_GUIDANCE.operator_recovery],
   NOT_CONFIGURED: ['check_auth_status',

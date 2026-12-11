@@ -5,8 +5,8 @@ description: Check whether the Codex CLI plugin is loaded, where it runs, and wh
 
 # Check Codex on Devin
 
-Use `@skills:codex-on-devin-check` in a Devin message (or select the skill
-from the CLI's slash menu). This check never runs Codex inference. It does not
+Use `/codex-on-devin:codex-on-devin-check` in the Devin CLI, or select
+**codex-on-devin-check** from Devin Desktop’s skill picker. This check never runs Codex inference. It does not
 install anything, open a login, create a vault, or change permissions.
 
 ## Choose what to check

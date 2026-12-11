@@ -62,8 +62,8 @@ def package_release(root: Path, output: Path, cloud_url=None) -> int:
                     }
                     manifest['platforms'] = ['cloud']
                     manifest['setup'] = {
-                        'notice': 'Personal Cloud distribution. Its operator must provision the HTTPS vault, pin your Devin organization/user identity, and prepare the OIDC blueprint before installation. Not a public shared-account service.',
-                        'steps': ['Check codex_auth_status first. Reuse a saved login without prompting. Only if next_action is authorize_once, run the bundled onboarding and hand off the official Codex device authorization.'],
+                        'notice': 'Actual Codex CLI delegation, not native Devin GPT. Trusted private personal Cloud only; the authorized VM handles account credentials. An operator must provide private HTTPS, pin the Devin organization and user, and prepare the OIDC blueprint. No public CI or shared/untrusted VMs.',
+                        'steps': ['Start with codex-on-devin-check or codex_auth_status in a new Linux VM. Reuse a saved login without prompting. Only if next_action is authorize_once, run the bundled onboarding and hand off official device authorization.'],
                     }
                     bundle.writestr(relative, json.dumps(manifest, indent=2) + '\n')
                 else:

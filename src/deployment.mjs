@@ -2,6 +2,12 @@ import { readFileSync } from 'node:fs';
 import { vaultUrl } from './vault-client.mjs';
 import { SafeError } from './files.mjs';
 
+// An operator-prepared blueprint declares Cloud mode. This is guidance, not
+// platform attestation or a security boundary for arbitrary shell commands.
+export function declaredCloudSession(env = process.env) {
+  return env.CODEX_DEVIN_EXECUTION === 'cloud';
+}
+
 // Generated in a Cloud distribution, never a credential. Normal source/local
 // installations have no cloud.json and keep the explicit personal connection.
 export function preparedCloudEnvironment() {

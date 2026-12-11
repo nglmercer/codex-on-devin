@@ -7,15 +7,24 @@ Devin delegates a task to Codex in the same workspace and receives its result.
 Your ChatGPT plan's model access and usage limits still apply. This is an
 independent project, not endorsed by OpenAI or Cognition.
 
+**Only want GPT in Devin?** Use [Devin’s native ChatGPT connection](https://docs.devin.ai/admin/billing/chatgpt)
+if your plan supports it. This plugin is for running a separate Codex CLI in
+the session workspace. It does not enable Devin’s native integration or pay
+for Cloud machine time.
+
+Use managed Codex credentials only on trusted private runners and workloads,
+not in public CI or shared/untrusted VMs. An authorized CLI worker handles
+usable account credentials at runtime. See [OpenAI’s guidance](https://learn.chatgpt.com/docs/auth/ci-cd-auth).
+
 ## Project status
 
-Version **0.2.0** targets Linux Devin CLI/Desktop and Devin Cloud workers with
+Version **0.3.0** targets Linux Devin CLI/Desktop and Devin Cloud workers with
 Node.js 22 or later. It uses `@openai/codex@0.177.1`.
 
 | Path | Implementation | Validation |
 | --- | --- | --- |
-| Local/Desktop | Automatic vault setup, device login and project MCP configuration | Earlier v0.1.0 real-account test passed; v0.2.0 automation has offline coverage and still needs live acceptance |
-| Cloud | Personal OIDC distribution backed by a persistent HTTPS vault | Simulated identity/refresh tests passed; deployment and two real VMs remain unverified |
+| Local/Desktop | Automatic vault setup, device login and project MCP configuration | Earlier v0.1.0 real-account test passed; current onboarding has automated coverage and still needs live acceptance |
+| Cloud | Personal OIDC distribution backed by a persistent HTTPS vault | Packaged HTTPS/OIDC and simulated refresh checks passed; two real VMs are unverified |
 | CI | Node 22/24 workflow included | Pending; the repository owner's Actions usage is billing-blocked |
 
 **No hosted vault service is provided.** The intended Cloud experience is
@@ -53,11 +62,29 @@ If an older `codex-on-devin` MCP entry conflicts, review it and add `--replace`.
 For this command, that flag updates only the MCP entry, never the ChatGPT account.
 Default vault directory: `~/.local/share/codex-on-devin/vault`.
 
+## Verify without signing in
+
+In Devin, select **codex-on-devin-check** from the skill menu and choose whether
+you mean the session VM or the trusted PC. The skill calls `codex_auth_status`
+in the selected session. It reports what is missing without starting Codex,
+creating a vault, or requesting authorization.
+
+You can verify the same vault from a terminal without a Devin agent turn:
+
+- On the trusted PC: `npm run --silent verify -- --local`. If this installation
+  uses a custom worker file, add `--env /absolute/path/to/worker.env` with the
+  operator-selected path; do not inspect or share its contents.
+- In a new Linux VM, from the extracted prepared bundle:
+  `npm run --silent verify`.
+
+These terminal checks test the vault, not whether the MCP was loaded. A saved
+login is not evidence of model access or of credential renewal across machines.
+
 ## Use a prepared Cloud installation
 
 Install the operator-provided Cloud ZIP at **personal scope** in Devin's
 **Customize → Plugins**. Ask Devin to check `codex_auth_status` and follow its
-`next_action`. The operator can also run `npm run --silent onboard -- --check`
+`next_action`. The operator can also run `npm run --silent verify`
 from the extracted bundle to check the connection without signing in.
 
 If the vault is reachable and no account is saved, Devin runs the bundled
@@ -129,8 +156,9 @@ see [the Devin persistence comparison](docs/devin-cloud-persistence.md).
 | [Architecture and security boundaries](docs/architecture.md) | Developers and security reviewers |
 | [Devin persistence comparison](docs/devin-cloud-persistence.md) | Reviewers evaluating secrets, snapshots and OIDC |
 | [Validation report](docs/validation.md) | Maintainers checking what has actually been tested |
+| [Cloud acceptance](docs/cloud-acceptance.md) | Maintainers validating an exact revision safely |
 
-Two optional operational skills ship with the plugin: `codex-on-devin-smoke`
+The default read-only skill is `codex-on-devin-check`. Two additional, user-invoked operational skills ship with it: `codex-on-devin-smoke`
 requests approval before live subscription use; `codex-vault-operator` covers
 setup and recovery and requires confirmation that the previous worker stopped.
 They do not preapprove tools or change organization policy.
@@ -145,14 +173,14 @@ npm run test:integration
 ```
 
 Automated tests use fake credentials and a simulated CLI, without OpenAI calls.
-Integration tests need TCP listeners and real child-process pipes. For restricted
+Integration tests need OpenSSL, Python 3, loopback TCP listeners and real child-process pipes. For restricted
 hosts, run the offline suite with `node --test --test-isolation=none`; opt-in
 integrations remain skipped. Live account checks are separate.
 
 Build a source ZIP:
 
 ```bash
-python3 bin/package.py --output /path/to/codex-on-devin-v0.2.0.zip
+python3 bin/package.py --output /path/to/codex-on-devin-v0.3.0.zip
 ```
 
 The allowlist excludes private runtime state, env files and local Devin overrides.

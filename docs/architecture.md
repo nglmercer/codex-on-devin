@@ -13,7 +13,10 @@ multi-tenant API. Anyone holding its worker token can acquire the account's
 credentials when it is free. Treat that token as an account secret, install at
 personal scope, and authorize only session machines you trust. The vault's
 administrator and the Devin session machine can access credentials at runtime.
-Encryption at rest does not change those trust boundaries.
+Encryption at rest does not change those trust boundaries. OIDC proves
+eligibility to request credentials, not isolation after they're delivered.
+Do not use personal account credentials with untrusted checked-out code,
+public CI, or arbitrary shared Cloud runners.
 
 The optional personal Cloud distribution authenticates workers using Devin
 workload identity instead of a static worker token. The server pins the issuer,
