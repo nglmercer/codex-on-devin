@@ -5,7 +5,7 @@ const wait = { type: 'integer', minimum: 0, maximum: 45, description: 'Seconds t
 const id = string('Job ID returned by codex_start', 36);
 const model = string('Optional model available to your Codex account; omitted uses the CLI default');
 export const TOOLS = [
-  { name: 'codex_auth_status', description: 'Call first. Returns next_action for the existing vault and request_device_login only when the vault is reachable and empty. A connection error is not a request to sign in. Does not read credentials or verify model access.',
+  { name: 'codex_auth_status', description: 'Call first. Returns next_action for the selected vault or VM-only login. request_device_login is true only when that authentication store is available and empty. A connection error is not a request to sign in. Does not display credentials or verify model access.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true } },
   { name: 'codex_start', description: 'Run the actual Codex CLI on the MCP host, not native Devin GPT. Use only a trusted private runner and workload. Starts a task using your Codex allowance and returns a job ID. One active task per account.',
     inputSchema: { type: 'object', properties: {

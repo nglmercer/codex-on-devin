@@ -18,7 +18,9 @@ DIRECTORIES = (
 )
 
 
-def package_release(root: Path, output: Path, cloud_url=None) -> int:
+def package_release(root: Path, output: Path, cloud_url=None, session_only=False) -> int:
+    if cloud_url and session_only:
+        raise ValueError('Choose exactly one Cloud authentication mode')
     if cloud_url:
         url = urlsplit(cloud_url)
         _ = url.port  # Validate malformed ports before producing an unusable bundle.
@@ -38,7 +40,7 @@ def package_release(root: Path, output: Path, cloud_url=None) -> int:
     paths = sorted(set(paths))
     for path in paths:
         relative = path.relative_to(root)
-        if relative.as_posix() == 'deploy/cloud.json':
+        if relative.as_posix() in {'deploy/cloud.json', 'deploy/session.json'}:
             raise ValueError('Package from clean source, not a previously configured Cloud distribution')
         if path.is_symlink() or any((root / Path(*relative.parts[:i])).is_symlink()
                                     for i in range(1, len(relative.parts))):
@@ -66,26 +68,40 @@ def package_release(root: Path, output: Path, cloud_url=None) -> int:
                         'steps': ['Start with codex-on-devin-check or codex_auth_status in a new Linux VM. Reuse a saved login without prompting. Only if next_action is authorize_once, run the bundled onboarding and hand off official device authorization.'],
                     }
                     bundle.writestr(relative, json.dumps(manifest, indent=2) + '\n')
+                elif session_only and relative == '.devin-plugin/plugin.json':
+                    manifest = json.loads(path.read_text())
+                    manifest['mcpServers']['codex-on-devin'].pop('env', None)
+                    manifest['platforms'] = ['cloud']
+                    manifest['displayName'] = 'Codex on Devin (session login)'
+                    manifest['setup'] = {
+                        'notice': 'Trusted private Linux Cloud VM only. This uses official Codex device login on the VM, without a PC vault, and does not transfer login to other VMs. Choose this instead of, not alongside, the vault distribution.',
+                        'steps': ['In a fresh private Linux session run codex-on-devin-check or codex_auth_status. If not logged in, open the VM terminal and follow the official device-login instructions.'],
+                    }
+                    bundle.writestr(relative, json.dumps(manifest, indent=2) + '\n')
                 else:
                     bundle.write(path, relative)
             if cloud_url:
                 bundle.writestr('deploy/cloud.json', json.dumps({'url': cloud_url, 'auth': 'devin-oidc'}) + '\n')
+            if session_only:
+                bundle.writestr('deploy/session.json', json.dumps({'auth': 'session'}) + '\n')
         with zipfile.ZipFile(temporary) as bundle:
             if bundle.testzip() is not None:
                 raise ValueError('Release ZIP validation failed')
         os.replace(temporary, output)
     finally:
         Path(temporary).unlink(missing_ok=True)
-    return len(paths) + bool(cloud_url)
+    return len(paths) + bool(cloud_url or session_only)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--cloud-url', help='Build a personal Cloud distribution using Devin workload identity')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--cloud-url', help='Build a personal Cloud distribution using Devin workload identity')
+    mode.add_argument('--session-only', action='store_true', help='Build a Cloud distribution that signs into the current Linux VM only')
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
-    count = package_release(root, args.output.resolve(), args.cloud_url)
+    count = package_release(root, args.output.resolve(), args.cloud_url, args.session_only)
     print(f'Packaged {count} source files; private local state excluded')
 
 

@@ -1,6 +1,6 @@
 {
   "name": "codex-on-devin",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Run Codex in Devin session machines with reusable ChatGPT authentication",
@@ -13,6 +13,7 @@
     "connect": "node bin/connect.mjs",
     "doctor": "node bin/doctor.mjs",
     "verify": "node bin/verify.mjs",
+    "session:login": "node bin/session-login.mjs",
     "desktop:configure": "node bin/configure-desktop.mjs",
     "setup": "node bin/setup.mjs",
     "onboard": "node bin/onboard.mjs",

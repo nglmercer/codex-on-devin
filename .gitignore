@@ -12,3 +12,4 @@ coverage/
 __pycache__/
 *.pyc
 /deploy/cloud.json
+/deploy/session.json

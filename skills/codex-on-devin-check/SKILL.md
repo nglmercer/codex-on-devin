@@ -36,7 +36,7 @@ install anything, open a login, create a vault, or change permissions.
      **on the PC**. If the operator already provided a custom worker
      configuration path, append `--env /absolute/path/to/worker.env`. Do not
      open or search for that file; the verifier uses it privately.
-   - **Cloud VM:** from a known, extracted personal OIDC bundle run
+   - **Cloud VM:** from a known, extracted personal OIDC or session-login bundle run
      `npm run --silent verify` **in the VM**. This checks the
      bundle and vault without starting setup. Exit 0 means an existing login
      is ready, 2 means status was returned but it's not ready, and 1 means
@@ -45,10 +45,13 @@ install anything, open a login, create a vault, or change permissions.
      substitute a VM-local vault.
    A terminal check does not prove Devin loaded the MCP in that session.
 3. Report the observed `next_action` and explain it in plain language:
-   - `reuse_existing_login`: saved login available; no new login needed.
-   - `authorize_once`: vault reachable and empty. Report where official
+   - `reuse_existing_login`: saved login available; no new login needed. If `auth_scope: session`, it belongs to this VM only.
+   - `authorize_once`: selected authentication store is available and empty. Report where official
      authorization would happen, using `authorization_location` if present.
-     Do not initiate it as part of this check.
+     Do not initiate it as part of this check. For `current_cloud_session`,
+     tell the owner to open the private VM terminal and run
+     `npm run session:login -- --confirm-private-session` from the session-only
+     bundle; never relay a device code. For other locations use the vault workflow.
    - `wait`: account in use; leave the active job alone.
    - `operator_recovery`: stop; use the operator workflow only with approval.
    - `CONFIG`, `IDENTITY_UNAVAILABLE`, `VAULT_UNREACHABLE`, `UNAUTHORIZED`

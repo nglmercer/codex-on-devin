@@ -1,5 +1,17 @@
 # Validation — 2026-12-11
 
+## v0.4.0 optional single-VM login
+
+- 44 Node tests and five package tests passed on CachyOS. A real stdio
+  launcher and pseudo-terminal exercised the session-only ZIP with a fake
+  device login, private cache, second check and a fake Codex turn.
+- This distribution does not make a request to a vault. The account cache
+  does not transfer to a different VM. The terminal command refuses to
+  launch device authorization from noninteractive agent commands.
+- Official device authorization on a real Devin Cloud VM, live model access,
+  Windows and GitHub Actions are pending. The separate persistent-vault mode
+  still needs the two-VM private-route staging acceptance.
+
 ## v0.3.0 guided verification
 
 - `npm run check`, four packaging tests, and 40 Node tests passed on CachyOS

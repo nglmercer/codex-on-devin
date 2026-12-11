@@ -11,6 +11,10 @@ worker handles usable account credentials; OIDC does not isolate those credentia
 from that machine. Never use this flow in public CI or shared/untrusted VMs.
 
 Use codex_auth_status before the first delegation to check saved authentication.
+If auth_scope is session, only current_cloud_session is valid for authorization.
+Direct the owner to run the session:login command interactively in the private VM
+terminal. Never start it yourself or echo a device code. A different VM does not
+inherit this login. A failed vault connection never switches to this mode.
 Delegate a concrete task using codex_start with the absolute project cwd. Poll
 codex_get with the returned job_id; tool calls wait at most 45 seconds. Inspect
 the final status and validate changes before reporting success. Use codex_resume

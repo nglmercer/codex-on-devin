@@ -8,7 +8,8 @@ import { CredentialSession } from './vault-client.mjs';
 import { workerClient } from './connection.mjs';
 import { codexCommand } from './codex-command.mjs';
 import { onboardingStatus } from './onboarding-status.mjs';
-import { preparedCloudEnvironment } from './deployment.mjs';
+import { preparedCloudEnvironment, preparedSessionMode } from './deployment.mjs';
+import { sessionHome, sessionStatus, SessionCredentials } from './session-auth.mjs';
 
 export { CODEX_PACKAGE } from './codex-command.mjs';
 const LIMIT = 32_000;
@@ -71,8 +72,10 @@ export class JobManager {
   }
 
   async authStatus() {
+    const status = preparedSessionMode() ? await sessionStatus(this.home)
+      : onboardingStatus(await this.vault().request('/v1/status'), { preparedCloud: Boolean(preparedCloudEnvironment()) });
     return {
-      ...onboardingStatus(await this.vault().request('/v1/status'), { preparedCloud: Boolean(preparedCloudEnvironment()) }),
+      ...status,
       billing: 'chatgpt',
       note: 'A completed Codex turn verifies model access; subscription limits and revocation still apply.',
     };
@@ -100,14 +103,16 @@ export class JobManager {
       if (previous && ACTIVE.has(previous.status)) throw new SafeError('BUSY', 'Wait for the original job to stop before resuming');
       if (previous && !previous.threadId) throw new SafeError('NO_THREAD', 'Original job did not create a Codex thread');
       await privateDir(this.home);
-      const codeHome = join(this.home, 'codex');
-      session = new CredentialSession(this.vault(), codeHome, (auth) => this.remember(auth));
+      const singleVm = preparedSessionMode();
+      const codeHome = singleVm ? sessionHome(this.home) : join(this.home, 'codex');
+      session = singleVm ? new SessionCredentials(this.home, (auth) => this.remember(auth))
+        : new CredentialSession(this.vault(), codeHome, (auth) => this.remember(auth));
       const lease = await session.acquire();
       const sandbox = previous?.sandbox ?? input.sandbox ?? 'workspace-write';
       const model = input.model ?? previous?.model;
       const job = {
         id: randomUUID(), cwd, sandbox, model, status: 'running', startedAt: Date.now(),
-        message: '', usage: undefined, threadId: previous?.threadId, session, completed: false,
+        message: '', usage: undefined, threadId: previous?.threadId, session, completed: false, singleVm,
       };
       const args = buildArgs({ ...input, cwd, sandbox, model, threadId: previous?.threadId });
       const child = this.spawnProcess(this.command.command, [...this.command.prefix, ...args], {
@@ -142,7 +147,7 @@ export class JobManager {
       child.on('error', () => { spawnFailed = true; job.error = { code: 'SPAWN', message: 'Cannot launch Codex. Check Node, npx, network access or CODEX_BINARY.' }; });
       const intervalMs = this.heartbeatMs ?? Math.min(20_000, Math.floor(lease.ttl_ms / 3));
       let pendingHeartbeat = false;
-      job.heartbeat = setInterval(async () => {
+      if (!singleVm) job.heartbeat = setInterval(async () => {
         if (pendingHeartbeat || job.status === 'syncing') return;
         pendingHeartbeat = true;
         try { await session.synchronize(); }
@@ -160,7 +165,10 @@ export class JobManager {
         job.status = 'syncing';
         job.exitCode = code;
         try { await session.release(); job.persistenceWarning = session.cleanupWarning; }
-        catch { job.error = { code: 'AUTH_SYNC', message: 'Could not save renewed credentials. Private recovery cache retained; stop this worker before vault recovery.' }; }
+        catch { job.error = { code: 'AUTH_SYNC', message: singleVm
+          ? 'Could not verify or release the VM’s local Codex session.'
+          : 'Could not save renewed credentials. Private recovery cache retained; stop this worker before vault recovery.' }; }
+        if (singleVm) job.message = job.error?.code === 'AUTH_SYNC' ? '' : this.redact(job.message);
         job.status = job.error || spawnFailed || code !== 0 || !job.completed ? 'failed' : 'succeeded';
         if (wasStopping && job.cancelRequested && !job.error) job.status = 'cancelled';
         if (job.status === 'failed' && !job.error) job.error = { code: 'CODEX_FAILED', message: 'Codex ended without a completed turn. Check authentication, model access or usage limits.' };
@@ -186,10 +194,11 @@ export class JobManager {
     if (event.type === 'thread.started') job.threadId = event.thread_id;
     if (event.type === 'turn.completed') { job.completed = true; job.usage = event.usage; }
     if (event.type === 'turn.failed' || event.type === 'error') {
-      job.error = { code: 'CODEX_ERROR', message: this.redact(event.error?.message ?? event.message ?? 'Codex request failed') };
+      job.error = { code: 'CODEX_ERROR', message: job.singleVm ? 'Codex reported an error; check the session login or model allowance.' : this.redact(event.error?.message ?? event.message ?? 'Codex request failed') };
     }
     if (event.type === 'item.completed' && event.item?.type === 'agent_message') {
-      job.message = (job.message + '\n' + this.redact(event.item.text)).slice(-LIMIT);
+      const message = job.singleVm ? String(event.item.text ?? '') : this.redact(event.item.text);
+      job.message = (job.message + '\n' + message).slice(-LIMIT);
     }
     if (event.type === 'item.started' || event.type === 'item.completed') job.lastActivity = event.item?.type;
   }
@@ -198,7 +207,7 @@ export class JobManager {
     return {
       job_id: job.id, status: job.status, thread_id: job.threadId, cwd: job.cwd, model: job.model,
       sandbox: job.sandbox, elapsed_seconds: Math.round(((job.finishedAt ?? Date.now()) - job.startedAt) / 1000),
-      last_activity: job.lastActivity, result: this.redact(job.message), usage: job.usage,
+      last_activity: job.lastActivity, result: job.singleVm && ACTIVE.has(job.status) ? '' : this.redact(job.message), usage: job.usage,
       error: job.error ? { ...job.error, message: this.redact(job.error.message) } : undefined,
       exit_code: job.exitCode, persistence_warning: job.persistenceWarning,
     };

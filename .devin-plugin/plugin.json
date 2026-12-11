@@ -1,6 +1,6 @@
 {
   "name": "codex-on-devin",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "displayName": "Codex on Devin",
   "description": "Delegate to the actual Codex CLI on a trusted session machine. Separate from Devin’s native ChatGPT connection.",
   "shortDescription": "Delegate to the Codex CLI on a trusted runner",

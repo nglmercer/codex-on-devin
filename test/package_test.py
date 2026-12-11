@@ -73,6 +73,22 @@ class ReleasePackageTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     module.package_release(root, root / 'bad.zip', invalid)
 
+    def test_session_distribution_has_no_vault_placeholders_and_cannot_mix_modes(self):
+        root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'cloud-session.zip'
+            with self.assertRaises(ValueError):
+                module.package_release(root, output, 'https://vault.example.com', session_only=True)
+            module.package_release(root, output, session_only=True)
+            with zipfile.ZipFile(output) as bundle:
+                manifest = json.loads(bundle.read('.devin-plugin/plugin.json'))
+                self.assertEqual(manifest['name'], 'codex-on-devin')
+                self.assertEqual(manifest['platforms'], ['cloud'])
+                self.assertNotIn('env', manifest['mcpServers']['codex-on-devin'])
+                self.assertEqual(json.loads(bundle.read('deploy/session.json')), {'auth': 'session'})
+                self.assertNotIn('deploy/cloud.json', bundle.namelist())
+                self.assertIn('bin/session-login.mjs', bundle.namelist())
+
 
 if __name__ == '__main__':
     unittest.main()

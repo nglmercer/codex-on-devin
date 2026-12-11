@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { argumentsFor } from '../src/cli.mjs';
 import { readPrivateEnv, connectionStatus } from '../src/operator.mjs';
 import { SafeError } from '../src/files.mjs';
-import { declaredCloudSession, preparedCloudEnvironment } from '../src/deployment.mjs';
+import { declaredCloudSession, preparedCloudEnvironment, preparedSessionMode } from '../src/deployment.mjs';
 import { onboardingFailure } from '../src/onboarding-status.mjs';
+import { sessionStatus } from '../src/session-auth.mjs';
 
 const help = `Verify the existing vault without login, inference, a lease, or changes.
-Prepared Cloud VM: npm run --silent verify
+Prepared Cloud VM (vault or session-only): npm run --silent verify
 Trusted PC: npm run --silent verify -- --local [--env /absolute/path/to/worker.env]
 Exit 0: saved login available. Exit 2: vault reached but not ready. Exit 1: check failed.`;
 
@@ -20,13 +21,14 @@ try {
     console.log(help);
   } else {
     const prepared = preparedCloudEnvironment();
+    const session = preparedSessionMode();
     if (file !== undefined && (!local || !isAbsolute(file))) {
       throw new SafeError('CONFIG', 'Use --env with an absolute path only with --local, on the trusted PC.');
     }
-    if (local && (prepared || declaredCloudSession())) {
+    if (local && (prepared || session || declaredCloudSession())) {
       throw new SafeError('CONFIG', 'This is a Cloud installation. Run verify without --local in the Cloud VM, or use --local on the trusted PC.');
     }
-    if (!local && !prepared) {
+    if (!local && !prepared && !session) {
       throw new SafeError('CONFIG', 'No prepared Cloud bundle here. For Devin Cloud use the operator-prepared OIDC bundle. On the trusted PC use verify --local.');
     }
     let env = process.env;
@@ -38,9 +40,9 @@ try {
         throw new SafeError('CONFIG', 'Use the local worker.env, not the vault administrator configuration.');
       }
     }
-    const status = await connectionStatus({ env });
+    const status = session ? await sessionStatus(resolve(process.env.CODEX_PLUGIN_HOME ?? join(homedir(), '.codex-on-devin'))) : await connectionStatus({ env });
     console.log(JSON.stringify({ ...status, checked_via: 'terminal',
-      installation: prepared ? 'prepared_cloud' : 'local_worker' }));
+      installation: session ? 'session_only' : prepared ? 'prepared_cloud' : 'local_worker' }));
     if (!status.ready) process.exitCode = 2;
   }
 } catch (error) {

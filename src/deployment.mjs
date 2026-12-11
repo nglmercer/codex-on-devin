@@ -25,6 +25,21 @@ export function preparedCloudEnvironment() {
   } catch { throw new SafeError('CONFIG', 'Invalid Cloud deployment settings'); }
 }
 
+
+export function preparedSessionMode() {
+  let settings;
+  try { settings = readFileSync(new URL('../deploy/session.json', import.meta.url), 'utf8'); }
+  catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw new SafeError('CONFIG', 'Cannot read the session-only Cloud settings');
+  }
+  try {
+    const value = JSON.parse(settings);
+    if (value.auth !== 'session' || Object.keys(value).join() !== 'auth' || preparedCloudEnvironment()) throw new Error();
+  } catch { throw new SafeError('CONFIG', 'Invalid session-only Cloud settings; install exactly one Cloud distribution'); }
+  return true;
+}
+
 export function connectionEnvironment(env = process.env) {
   const prepared = preparedCloudEnvironment();
   return prepared ? { ...env, ...prepared } : env;

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { argumentsFor, operatorCommand } from '../src/cli.mjs';
 import { localOnboarding } from '../src/local-onboarding.mjs';
 import { configureDesktop, connectionStatus } from '../src/operator.mjs';
-import { declaredCloudSession, preparedCloudEnvironment } from '../src/deployment.mjs';
+import { declaredCloudSession, preparedCloudEnvironment, preparedSessionMode } from '../src/deployment.mjs';
 import { SafeError } from '../src/files.mjs';
 import { onboardingFailure } from '../src/onboarding-status.mjs';
 
@@ -15,6 +15,7 @@ await operatorCommand(async () => {
     console.log('Noninteractive preflight: npm run --silent onboard -- --check\nPrepared Cloud bundle: npm run onboard (official device authorization only if no login is saved)\nLocal: npm run onboard -- --local [--dir /existing/private/vault] [--project /project] [--replace]\nNo inference is performed.');
     return;
   }
+  if (preparedSessionMode()) throw new SafeError('CONFIG', 'This bundle uses VM-only authorization. Run verify or session:login; no vault is used.');
   if (args.check) {
     if (args.local || args.dir !== undefined || args.project !== undefined || args.replace) {
       throw new SafeError('CONFIG', '--check cannot be combined with local onboarding options');

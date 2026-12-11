@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { argumentsFor, operatorCommand } from '../src/cli.mjs';
+import { privateDir, SafeError } from '../src/files.mjs';
+import { preparedSessionMode } from '../src/deployment.mjs';
+import { codexCommand } from '../src/codex-command.mjs';
+import { childEnvironment } from '../src/jobs.mjs';
+import { lockSession, sessionHome, sessionStatus, sessionCredentials } from '../src/session-auth.mjs';
+
+await operatorCommand(async () => {
+  const args = argumentsFor({ check: { type: 'boolean' }, 'confirm-private-session': { type: 'boolean' } });
+  if (args.help) {
+    console.log('npm run session:login -- --check (read-only)\nnpm run session:login -- --confirm-private-session (you complete official device authorization)');
+    return;
+  }
+  if (!preparedSessionMode()) throw new SafeError('CONFIG', 'Use only the Cloud session-only distribution. This command does not change vault installations.');
+  const root = resolve(process.env.CODEX_PLUGIN_HOME ?? join(homedir(), '.codex-on-devin'));
+  const status = await sessionStatus(root);
+  if (args.check || status.ready) {
+    if (args['confirm-private-session'] && args.check) throw new SafeError('CONFIG', 'Use either --check or --confirm-private-session.');
+    console.log(JSON.stringify(status));
+    if (!status.ready) process.exitCode = 2;
+    return;
+  }
+  if (!args['confirm-private-session'] || !process.stdin.isTTY || !process.stdout.isTTY) {
+    throw new SafeError('SESSION_LOGIN_REQUIRED', 'Open the trusted private VM terminal yourself and run npm run session:login -- --confirm-private-session. Do not run this in an agent tool or send its device code into chat.');
+  }
+  const unlock = await lockSession(root);
+  try {
+    if (!(await sessionCredentials(root))) {
+      const home = sessionHome(root);
+      await privateDir(home);
+      const { command, prefix } = codexCommand();
+      const code = await new Promise((done, fail) => {
+        const child = spawn(command, [...prefix, '--no-daemon', '-c', 'forced_login_method="chatgpt"',
+          '-c', 'cli_auth_credentials_store="file"', 'login', '--device-auth'],
+        { cwd: home, env: childEnvironment(process.env, home), stdio: 'inherit' });
+        child.once('error', () => fail(new SafeError('SESSION_LOGIN_REQUIRED', 'Cannot start Codex CLI in this VM. Check the Linux toolchain.')));
+        child.once('close', done);
+      });
+      if (code !== 0 || !(await sessionCredentials(root))) {
+        throw new SafeError('SESSION_LOGIN_REQUIRED', 'Official device authorization did not complete. The existing vault was not contacted.');
+      }
+    }
+  } finally { await unlock(); }
+  console.log(JSON.stringify(await sessionStatus(root)));
+});

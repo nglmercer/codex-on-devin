@@ -18,7 +18,7 @@ usable account credentials at runtime. See [OpenAI’s guidance](https://learn.c
 
 ## Project status
 
-Version **0.3.0** targets Linux Devin CLI/Desktop and Devin Cloud workers with
+Version **0.4.0** targets Linux Devin CLI/Desktop and Devin Cloud workers with
 Node.js 22 or later. It uses `@openai/codex@0.177.1`.
 
 | Path | Implementation | Validation |
@@ -79,6 +79,32 @@ You can verify the same vault from a terminal without a Devin agent turn:
 
 These terminal checks test the vault, not whether the MCP was loaded. A saved
 login is not evidence of model access or of credential renewal across machines.
+
+## Use Codex in one Cloud VM without a PC or vault
+
+Use a trusted, private Linux VM. Install the optional **session login** ZIP at
+personal scope in place of the vault distribution (same plugin identity). An
+operator can build it with:
+
+```bash
+python3 bin/package.py --session-only --output codex-on-devin-session.zip
+```
+
+In a new VM run `codex-on-devin-check` / `codex_auth_status`. If it reports
+`authorization_location: current_cloud_session`, open the **VM terminal**,
+extract the same ZIP there, and run:
+
+```bash
+npm run session:login -- --confirm-private-session
+```
+
+Complete official Codex device authorization yourself, then rerun the check.
+The terminal equivalent is `npm run --silent verify` from the bundle.
+This is intentionally not automatic on a vault connection failure. It does
+not open a port or reach your PC. The login stays in the plugin’s private
+Codex home on this VM and **does not transfer to a new VM**. Never snapshot
+the authenticated VM, copy its credential files, or paste a device code
+into a conversation. On a shared/untrusted VM use neither plugin mode.
 
 ## Use a prepared Cloud installation
 
@@ -180,7 +206,7 @@ integrations remain skipped. Live account checks are separate.
 Build a source ZIP:
 
 ```bash
-python3 bin/package.py --output /path/to/codex-on-devin-v0.3.0.zip
+python3 bin/package.py --output /path/to/codex-on-devin-v0.4.0.zip
 ```
 
 The allowlist excludes private runtime state, env files and local Devin overrides.
