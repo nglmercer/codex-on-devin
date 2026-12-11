@@ -20,7 +20,7 @@ usable account credentials at runtime. See [OpenAI’s guidance](https://learn.c
 
 ## Project status
 
-Version **0.4.1** targets Linux Devin CLI/Desktop and Devin Cloud workers with
+Version **0.4.2** targets Linux Devin CLI/Desktop and Devin Cloud workers with
 Node.js 22 or later. It uses `@openai/codex@0.177.1`.
 
 | Path | Implementation | Validation |
@@ -80,35 +80,39 @@ You can verify the same vault from a terminal without a Devin agent turn:
 - In a new Linux VM, from the extracted prepared bundle:
   `npm run --silent verify`.
 
-These terminal checks test the vault, not whether the MCP was loaded. A saved
+These terminal checks test the selected login store, not whether the MCP was loaded. A saved
 login is not evidence of model access or of credential renewal across machines.
 
-## Use Codex in one Cloud VM without a PC or vault (fallback)
+## Use Codex in one Cloud VM without a PC or vault
 
-This is not the recommended Cloud installation if you need to reuse
-authorization from a new VM. Use a trusted, private Linux VM. Install the optional **session login** ZIP at
-personal scope in place of the vault distribution (same plugin identity). An
-operator can build it with:
+Use a trusted **private Linux VM**. In Devin's **Customize → Plugins → Myself**
+upload **Codex on Devin (device login, no vault)** instead of the vault plugin
+(they have the same identity). Build the ZIP if you don't have one:
 
 ```bash
 python3 bin/package.py --session-only --output codex-on-devin-session.zip
 ```
 
-In a new VM run `codex-on-devin-check` / `codex_auth_status`. If it reports
-`authorization_location: current_cloud_session`, open the **VM terminal**,
-extract the same ZIP there, and run:
+1. Enable device-code sign-in under **ChatGPT → Settings → Security** if it
+   isn't already enabled. See the [official Codex login guide](https://learn.chatgpt.com/docs/auth#login-on-headless-devices).
+2. Start a new private Devin session and ask for **codex-on-devin-check**.
+   A fresh VM returns the exact terminal command in
+   `device_login.terminal_command` and the official verification link. An
+   existing login returns neither. No second download or manual extraction in
+   the VM: the command uses the plugin already installed there.
+3. Run the returned command yourself in that VM's **interactive terminal**.
+   Codex prints the temporary code there. Open
+   [the OpenAI verification page](https://auth.openai.com/codex/device) on your
+   phone or signed-in device and enter the code there, not in Devin chat.
+4. Tell Devin you're done. It rechecks `codex_auth_status`; only
+   `reuse_existing_login` means the saved login is available. If you already
+   asked for a Codex task, it can continue it from there.
 
-```bash
-npm run session:login -- --confirm-private-session
-```
-
-Complete official Codex device authorization yourself, then rerun the check.
-The terminal equivalent is `npm run --silent verify` from the bundle.
-This is intentionally not automatic on a vault connection failure. It does
-not open a port or reach your PC. The login stays in the plugin’s private
-Codex home on this VM and **does not transfer to a new VM**. Never snapshot
-the authenticated VM, copy its credential files, or paste a device code
-into a conversation. On a shared/untrusted VM use neither plugin mode.
+The optional `npm run session:login -- --confirm-private-session` command
+still works from an already extracted bundle. There is no vault, OpenAI API
+key, PC connection or new port. The login stays in the VM and does not
+transfer to fresh VMs. Never snapshot an authenticated VM or share the code
+or cache. Vault failures do not switch to this mode.
 
 ## Use a prepared Cloud installation
 
@@ -213,7 +217,7 @@ integrations remain skipped. Live account checks are separate.
 Build a source ZIP:
 
 ```bash
-python3 bin/package.py --output /path/to/codex-on-devin-v0.4.1.zip
+python3 bin/package.py --output /path/to/codex-on-devin-v0.4.2.zip
 ```
 
 The allowlist excludes private runtime state, env files and local Devin overrides.

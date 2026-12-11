@@ -10,4 +10,11 @@ if ! command -v node >/dev/null 2>&1 || ! node -e 'process.exit(Number(process.v
   echo 'codex-on-devin requires Node.js 22 or later on the session machine.' >&2
   exit 1
 fi
+if [[ "${1:-}" == "--device-login" && "$#" == 1 ]]; then
+  exec node "$plugin_root/bin/session-login.mjs" --confirm-private-session
+fi
+if [[ "$#" != 0 ]]; then
+  echo 'Usage: launch.sh [--device-login]' >&2
+  exit 2
+fi
 exec node "$plugin_root/server/server.mjs"

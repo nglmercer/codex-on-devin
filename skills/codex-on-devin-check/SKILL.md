@@ -38,7 +38,7 @@ install anything, open a login, create a vault, or change permissions.
      open or search for that file; the verifier uses it privately.
    - **Cloud VM:** from a known, extracted personal OIDC or session-login bundle run
      `npm run --silent verify` **in the VM**. This checks the
-     bundle and vault without starting setup. Exit 0 means an existing login
+     bundle and its login store without starting setup. Exit 0 means an existing login
      is ready, 2 means status was returned but it's not ready, and 1 means
      the check failed. If the bundle or access isn't available, report that
      blocker and stop. Do not use the PC's loopback address in the VM or
@@ -49,11 +49,13 @@ install anything, open a login, create a vault, or change permissions.
    - `authorize_once`: selected authentication store is available and empty. Report where official
      authorization would happen, using `authorization_location` if present.
      Do not initiate it as part of this check. For `current_cloud_session`,
-     tell the owner to open the private VM terminal and run
-     `npm run session:login -- --confirm-private-session` from the session-only
-     bundle. For `prepared_cloud_session`, have the owner run
+     show the owner the official `device_login.verification_url` and tell them
+     to run the exact `device_login.terminal_command` in the private VM terminal.
+     Codex prints the code there; the owner enters it only on the official
+     page. Once the owner confirms, call `codex_auth_status` again. For
+     `prepared_cloud_session`, have them run
      `npm run onboard -- --confirm-private-session` in their private VM terminal.
-     Neither flow should relay a device code. For `trusted_vault_host`, use
+     Never relay a device code in chat. For `trusted_vault_host`, use
      only the trusted host’s vault workflow.
    - `wait`: account in use; leave the active job alone.
    - `operator_recovery`: stop; use the operator workflow only with approval.
@@ -62,7 +64,7 @@ install anything, open a login, create a vault, or change permissions.
      blocked (settings, VM identity, route, vault access, or response). None
      of these is a request for a new Codex login.
 4. State the run location, whether you used the MCP or terminal, and whether
-   the vault was reachable, busy or ready **as observed**. Say explicitly:
+   the selected store was reachable, busy or ready **as observed**. Say explicitly:
    **Live inference and cross-VM reuse were not tested.** If live
    verification is needed, offer `@skills:codex-on-devin-smoke` separately.
 

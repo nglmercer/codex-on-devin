@@ -13,9 +13,9 @@ for Cloud. No production vault service is hosted by this project.
 | --- | --- | --- | --- |
 | Local/Desktop | Automatic onboarding, then official device login if needed | Private local worker configuration | Vault on that PC |
 | Prepared Cloud bundle (cross-VM reuse) | Owner completes official device authorization only if the vault has no saved login | Session OIDC identity, without a manual vault token | The same persistent HTTPS vault |
-| Optional VM-only bundle | Owner authorizes in each new VM that does not have a saved login | No vault | Current VM only |
+| [VM-only bundle](../README.md#use-codex-in-one-cloud-vm-without-a-pc-or-vault) | Plugin gives an official link and owner-only terminal command in each VM without an existing login | No vault | Current VM only |
 
-Both paths use one authoritative vault for the account. Deploying a second copy
+Only the two vault paths use an authoritative vault for the account. Deploying a second copy
 of its credentials is not failover and can create token-renewal races.
 
 ## Local installation

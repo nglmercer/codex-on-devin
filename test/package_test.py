@@ -88,6 +88,8 @@ class ReleasePackageTests(unittest.TestCase):
                 self.assertEqual(json.loads(bundle.read('deploy/session.json')), {'auth': 'session'})
                 self.assertNotIn('deploy/cloud.json', bundle.namelist())
                 self.assertIn('bin/session-login.mjs', bundle.namelist())
+                self.assertIn(b'--device-login', bundle.read('server/launch.sh'))
+                self.assertIn('no vault', manifest['displayName'])
 
 
 if __name__ == '__main__':

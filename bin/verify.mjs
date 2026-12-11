@@ -8,10 +8,10 @@ import { declaredCloudSession, preparedCloudEnvironment, preparedSessionMode } f
 import { onboardingFailure } from '../src/onboarding-status.mjs';
 import { sessionStatus } from '../src/session-auth.mjs';
 
-const help = `Verify the existing vault without login, inference, a lease, or changes.
+const help = `Check the existing login store without login, inference, a lease, or changes.
 Prepared Cloud VM (vault or session-only): npm run --silent verify
 Trusted PC: npm run --silent verify -- --local [--env /absolute/path/to/worker.env]
-Exit 0: saved login available. Exit 2: vault reached but not ready. Exit 1: check failed.`;
+Exit 0: saved login available. Exit 2: login store is not ready. Exit 1: check failed.`;
 
 try {
   const { help: showHelp, local, env: file } = argumentsFor({

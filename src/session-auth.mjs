@@ -1,10 +1,22 @@
 import { constants } from 'node:fs';
 import { open, lstat, mkdir, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { privateDir, SafeError, validateCredentials } from './files.mjs';
 import { onboardingStatus } from './onboarding-status.mjs';
 
 export const sessionHome = (home) => join(home, 'session-codex');
+const DEVICE_URL = 'https://auth.openai.com/codex/device';
+const launcher = fileURLToPath(new URL('../server/launch.sh', import.meta.url));
+const shellQuote = (value) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
+
+function deviceLogin(home) {
+  return {
+    verification_url: DEVICE_URL,
+    terminal_command: `env CODEX_PLUGIN_HOME=${shellQuote(home)} bash ${shellQuote(launcher)} --device-login`,
+    code_delivery: 'private_vm_terminal',
+  };
+}
 
 async function ownedPrivateDir(path) {
   const info = await lstat(path);
@@ -53,7 +65,8 @@ export async function sessionStatus(home) {
     ...status, auth_scope: 'session', login_reuse: 'this_vm_only', location: 'devin_cloud_vm', persists_across_vms: false,
     ...(status.request_device_login ? {
       authorization_location: 'current_cloud_session',
-      guidance: 'No Codex login is saved in this VM. If you want to sign in here, run npm run session:login -- --confirm-private-session from the extracted plugin bundle in the VM terminal. Complete the official device login yourself. There is no PC or vault connection in this mode.',
+      device_login: deviceLogin(home),
+      guidance: 'No Codex login is saved in this VM. If the owner wants to authorize, show the official link and terminal command. The owner runs the command in the private VM terminal and enters its code only on the official page. Do not run it as an agent tool. Recheck status after approval. No PC, vault, or API key is needed.',
     } : { guidance: 'This VM already has a Codex login. No new authorization is needed here. A different VM does not inherit it.' }),
   };
 }

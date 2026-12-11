@@ -72,10 +72,10 @@ def package_release(root: Path, output: Path, cloud_url=None, session_only=False
                     manifest = json.loads(path.read_text())
                     manifest['mcpServers']['codex-on-devin'].pop('env', None)
                     manifest['platforms'] = ['cloud']
-                    manifest['displayName'] = 'Codex on Devin (session login)'
+                    manifest['displayName'] = 'Codex on Devin (device login, no vault)'
                     manifest['setup'] = {
                         'notice': 'Trusted private Linux Cloud VM only. This uses official Codex device login on the VM, without a PC vault, and does not transfer login to other VMs. Choose this instead of, not alongside, the vault distribution.',
-                        'steps': ['In a fresh private Linux session run codex-on-devin-check or codex_auth_status. If not logged in, open the VM terminal and follow the official device-login instructions.'],
+                        'steps': ['Open a new private Linux session and run codex-on-devin-check. If missing, show the owner the official link and the exact command from codex_auth_status. The owner runs it in the VM terminal, where Codex prints the code. No second download, vault, API key or PC connection is needed.'],
                     }
                     bundle.writestr(relative, json.dumps(manifest, indent=2) + '\n')
                 else:

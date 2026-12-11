@@ -1,5 +1,20 @@
 # Validation — 2026-12-11
 
+## v0.4.2 guided VM-only device login
+
+- Ran the packaged stdio launcher from an installed plugin directory with
+  spaces and quotes. An empty VM returns the official verification URL and
+  exact terminal command. No one-time code is returned in MCP data.
+- The exact returned command refuses noninteractive login. In a
+  pseudo-terminal, the fake CLI prints a synthetic code and saves a private
+  ChatGPT cache. Rechecking that VM sees the saved login, and a fake Codex turn
+  completes with no vault call or API-key fallback. Interrupting an in-progress
+  login releases the VM lock so the owner can retry.
+- The real CLI version and device-login flag were verified locally without
+  requesting a code. Installing the ZIP in a real Devin Cloud session,
+  authorizing an actual account, and verifying live model access remain
+  pending. Windows and CI are also pending.
+
 ## v0.4.1 persistent Cloud reuse
 
 - The packaged Cloud test now authorizes exactly once through the real

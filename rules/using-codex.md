@@ -11,17 +11,23 @@ worker handles usable account credentials; OIDC does not isolate those credentia
 from that machine. Never use this flow in public CI or shared/untrusted VMs.
 
 Use codex_auth_status before the first delegation to check saved authentication.
-If auth_scope is session, only current_cloud_session is valid for authorization.
-Direct the owner to run the session:login command interactively in the private VM
-terminal. Never start it yourself or echo a device code. A different VM does not
-inherit this login. A failed vault connection never switches to this mode.
+If next_action is authorize_once and authorization_location is
+current_cloud_session, show the owner device_login.verification_url and the exact
+device_login.terminal_command. The owner runs it in the private VM terminal and
+enters its code only on the OpenAI page. Do not run the command yourself, ask
+for the code, or paste it into chat. Tell the owner to enable device-code login
+in ChatGPT Security if Codex reports it disabled. After the owner confirms,
+recheck codex_auth_status and continue a previously requested task only on
+reuse_existing_login. There is no second bundle extraction or connection
+setup. A different VM does not inherit this login. A failed vault connection
+never switches to this mode.
 Delegate a concrete task using codex_start with the absolute project cwd. Poll
 codex_get with the returned job_id; tool calls wait at most 45 seconds. Inspect
 the final status and validate changes before reporting success. Use codex_resume
 for follow-up work on a completed job on this machine. Use codex_cancel to stop
 a job. Do not have Devin and Codex edit the same files concurrently.
 
-Credentials are maintained by the private vault. Never read, display, copy into
+In vault modes, credentials are maintained by the private vault. Never read, display, copy into
 chat, or commit auth.json, vault.env or worker.env. Never ask the user to paste
 ChatGPT tokens into chat. For a prepared personal Cloud distribution, use the status result's
 `next_action`: `reuse_existing_login` needs no action from the user;
